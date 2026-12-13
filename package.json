@@ -1,0 +1,32 @@
+{
+  "name": "beichen-web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "北辰运维平台 Web 前端（Vue 3 + Vite）",
+  "scripts": {
+    "dev": "vite",
+    "version:sync": "node scripts/gen-version.mjs",
+    "build": "npm run version:sync && vite build",
+    "preview": "vite preview",
+    "pretest": "npm run version:sync",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@element-plus/icons-vue": "^2.3.2",
+    "echarts": "^5.5.0",
+    "element-plus": "^2.14.3",
+    "js-yaml": "^5.4.2",
+    "vue": "^3.4.21",
+    "vue-echarts": "^6.7.3",
+    "vue-router": "^4.6.4"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^5.0.4",
+    "@vue/test-utils": "^2.5.1",
+    "jsdom": "^25.0.1",
+    "vite": "^5.2.0",
+    "vitest": "^2.1.9"
+  }
+}
