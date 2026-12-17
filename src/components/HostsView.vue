@@ -1142,7 +1142,7 @@ async function batchUpgrade() {
   const offline = selectedRows.value.filter((r) => r.status !== 'online')
   const tips = []
   if (rowsToUpgrade.length < selectedRows.value.length) {
-    tips.push('已选中 ' + selectedRows.value.length + ' 台，其中 ' + (selectedRows.value.length - rowsToUpgrade.length) + ' 台 Agent 版本已与 Server 一致')
+    tips.push('已选中 ' + selectedRows.value.length + ' 台，其中 ' + (selectedRows.value.length - rowsToUpgrade.length) + ' 台 Agent 已是最新版本')
   }
   if (offline.length > 0) {
     tips.push(offline.length + ' 台处于离线状态，升级指令将在其下次上线心跳时执行')
@@ -1196,11 +1196,11 @@ function goDetail(row) {
   router.push('/node/' + row.hostname)
 }
 
-// 最新可用 Agent 版本（server 版本即 CDN 中 agent 二进制版本）
+// 最新可用 Agent 版本：Server 与 Agent 独立发版，取 CDN 版本标记；缺省时不提示更新
 async function loadVersion() {
   try {
     const v = await http.get('/api/v1/version')
-    latestAgentVersion.value = v.server || ''
+    latestAgentVersion.value = v.agent || ''
   } catch (e) { /* ignore */ }
 }
 

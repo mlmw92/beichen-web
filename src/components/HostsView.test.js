@@ -131,4 +131,36 @@ describe('HostsView 页签口径隔离', () => {
     expect(wrapper.find('.ph-desc').text()).toBe('暂无代理节点上报')
     expect(wrapper.text()).not.toContain('台')
   })
+
+  it('版本列红点只按 agent 字段判断，不回退到 server 版本', async () => {
+    http.get.mockImplementation(async (path) => {
+      if (path === '/api/v1/nodes') return { nodes: hostNodes }
+      if (path === '/api/v1/nodes/latest') return { metrics: {} }
+      if (path === '/api/v1/groups') return { groups: [{ id: 1, name: 'default' }] }
+      if (path === '/api/v1/version') return { server: '0.1.0-SNAPSHOT' }
+      return {}
+    })
+    wrapper = mountView()
+    await flushPromises()
+    expect(wrapper.findAll('.ver-dot').length).toBe(0)
+  })
+
+  it('Agent 版本与最新 agent 版本不一致时显示更新红点', async () => {
+    http.get.mockImplementation(async (path) => {
+      if (path === '/api/v1/nodes') return { nodes: hostNodes }
+      if (path === '/api/v1/nodes/latest') return { metrics: {} }
+      if (path === '/api/v1/groups') return { groups: [{ id: 1, name: 'default' }] }
+      if (path === '/api/v1/version') return { server: '0.1.0-SNAPSHOT', agent: '1.0.0' }
+      return {}
+    })
+    wrapper = mountView()
+    await flushPromises()
+    expect(wrapper.findAll('.ver-dot').length).toBe(0)
+
+    wrapper.unmount()
+    hostNodes = [{ ...hostNode, version: '0.9.0' }]
+    wrapper = mountView()
+    await flushPromises()
+    expect(wrapper.findAll('.ver-dot').length).toBe(1)
+  })
 })
