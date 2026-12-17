@@ -157,6 +157,19 @@ describe('AiRobot 全局机器人', () => {
     expect(w.find('.ai-robot-bubble').exists()).toBe(false)
   })
 
+  it('点击面板内部与快捷问题不会收起面板', async () => {
+    const w = mountRobot()
+    await flushPromises()
+    await w.find('.ai-robot-toggle').trigger('click')
+
+    await w.find('.ai-chat-panel').trigger('click')
+    expect(w.find('.ai-chat-panel').exists()).toBe(true)
+
+    await w.findAll('.ai-quick-chip')[0].trigger('click')
+    await flushPromises()
+    expect(w.find('.ai-chat-panel').exists()).toBe(true)
+  })
+
   it('问答失败时在对话里展示错误信息', async () => {
     http.aiChat.mockRejectedValue(new Error('AI 端点返回 401'))
     const w = mountRobot()

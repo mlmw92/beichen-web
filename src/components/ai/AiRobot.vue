@@ -1,5 +1,6 @@
 <template>
-  <div ref="rootEl" class="ai-robot">
+  <!-- 根节点阻止内部点击冒泡到 document，确保只有点击组件外部才收起弹窗 -->
+  <div ref="rootEl" class="ai-robot" @click.stop>
     <!-- 头顶分析气泡：展示当前监控态势的 AI 摘要 -->
     <transition name="ai-pop">
       <div v-if="bubbleVisible && !panelOpen" class="ai-robot-bubble" role="status">
@@ -415,10 +416,10 @@ onBeforeUnmount(() => {
   position: absolute;
   right: 0;
   bottom: 86px;
-  width: 580px;
+  width: 520px;
   max-width: calc(100vw - 32px);
-  height: min(720px, calc(100vh - 120px));
-  min-height: 420px;
+  height: min(420px, calc(100vh - 120px));
+  min-height: 320px;
   display: flex;
   flex-direction: column;
   border: 1px solid var(--bd, #2a3342);
