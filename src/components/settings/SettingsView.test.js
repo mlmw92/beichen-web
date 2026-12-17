@@ -75,13 +75,31 @@ describe('SettingsView 容器层', () => {
     await flushPromises()
 
     const tabs = w.findAll('button[role="tab"]')
-    expect(tabs.length).toBe(6)
+    expect(tabs.length).toBe(5)
     // 默认选中第一个
     expect(tabs[0].attributes('aria-selected')).toBe('true')
     expect(tabs[1].attributes('aria-selected')).toBe('false')
     // 非选中项 tabindex=-1，选中项可聚焦（roving tabindex）
     expect(tabs[0].attributes('tabindex')).toBe('0')
     expect(tabs[1].attributes('tabindex')).toBe('-1')
+  })
+
+  it('不渲染「设置分类」标题，也不展示后端尚未实现的 AI 助手入口', async () => {
+    const w = mountView()
+    await flushPromises()
+
+    expect(w.find('.sn-title').exists()).toBe(false)
+    expect(w.text()).not.toContain('设置分类')
+    expect(w.text()).not.toContain('AI 助手')
+  })
+
+  it('URL 指向已下线的 ai 分类时回退到站点与品牌', async () => {
+    rtr.route.query = { tab: 'ai' }
+    const w = mountView()
+    await flushPromises()
+
+    expect(w.text()).not.toContain('AI 助手')
+    expect(w.find('.stub-pane').text()).toBe('BrandSettingsSubView')
   })
 
   it('切换分类写回 URL（tab 查询参数）', async () => {

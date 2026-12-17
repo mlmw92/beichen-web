@@ -1,6 +1,6 @@
 <template>
   <div class="settings-view">
-    <PageHeader title="系统设置" desc="站点品牌、告警管道、自监控、数据保留与 AI 助手" />
+    <PageHeader title="系统设置" desc="站点品牌、告警管道、自监控与数据保留" />
 
     <!-- 二级导航改为纵向：
          原来用横向 el-tabs，而子页内部还会横向分块，两层都是横的，层级分不清；
@@ -8,7 +8,6 @@
          导航项用原生 <button role="tab">：键盘可 Tab 到、Enter/Space 可切换、读屏识别选中态。 -->
     <div class="settings-layout">
       <aside class="settings-nav" role="tablist" aria-label="设置分类">
-        <div class="sn-title">设置分类</div>
         <button
           v-for="p in panes"
           :key="p.name"
@@ -53,18 +52,18 @@ import ModuleSettingsSubView from './ModuleSettingsSubView.vue'
 import AlertPipelineSubView from './AlertPipelineSubView.vue'
 import SelfMonitorSubView from './SelfMonitorSubView.vue'
 import RetentionSubView from './RetentionSubView.vue'
-import AISettingsSubView from './AISettingsSubView.vue'
 
 const route = useRoute()
 const router = useRouter()
 
+// AI 助手（/api/v1/ai/*）后端当前未实现（按决定暂不做 AI 辅助运维），
+// 不放入导航，避免点开就请求不存在的接口报 JSON 解析错误；URL 带 tab=ai 时回退到默认分类。
 const panes = [
   { name: 'brand', label: '站点与品牌', comp: BrandSettingsSubView },
   { name: 'modules', label: '功能开关', comp: ModuleSettingsSubView },
   { name: 'pipeline', label: '告警管道', comp: AlertPipelineSubView },
   { name: 'selfmon', label: '系统自监控', comp: SelfMonitorSubView },
   { name: 'retention', label: '数据保留', comp: RetentionSubView },
-  { name: 'ai', label: 'AI 助手', comp: AISettingsSubView },
 ]
 
 const isValidTab = (t) => panes.some((p) => p.name === t)
@@ -94,7 +93,7 @@ watch(
 // —— 子页 dirty 契约 ——
 // 子页 expose { dirty, save, reset }；dirty 为 ref/computed，父层读它决定是否显示吸底保存条。
 //
-// 自带操作按钮的子页额外 expose ownsActions: true（如「站点与品牌」「AI 助手」）：
+// 自带操作按钮的子页额外 expose ownsActions: true（如「站点与品牌」）：
 // 它们顶部已有「保存」，再显示吸底条会出现两个保存入口。
 const paneRef = ref(null)
 const saving = ref(false)
@@ -140,15 +139,9 @@ function discardActive() {
 .settings-nav {
   display: flex;
   flex-direction: column;
-  gap: 2px;
   position: sticky;
   top: 0;
-}
-.sn-title {
-  font-size: var(--fs-xs);
-  color: var(--t3);
-  padding: 0 10px;
-  margin-bottom: 6px;
+  margin-top: 6px;
 }
 .sn-item {
   font-family: inherit;
