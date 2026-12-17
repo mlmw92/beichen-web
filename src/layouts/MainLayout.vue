@@ -33,6 +33,7 @@
     </div>
 
     <CommandPalette ref="palette" />
+    <AiRobot />
   </div>
 </template>
 
@@ -42,6 +43,7 @@ import { useRouter } from 'vue-router'
 import Sidebar from '../components/Sidebar.vue'
 import AppTopBar from '../components/AppTopBar.vue'
 import CommandPalette from '../components/CommandPalette.vue'
+import AiRobot from '../components/ai/AiRobot.vue'
 import SiteFooter from '../components/SiteFooter.vue'
 import http, { setToken } from '../api/http'
 import { connectWS } from '../api/ws'

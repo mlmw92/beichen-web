@@ -52,18 +52,19 @@ import ModuleSettingsSubView from './ModuleSettingsSubView.vue'
 import AlertPipelineSubView from './AlertPipelineSubView.vue'
 import SelfMonitorSubView from './SelfMonitorSubView.vue'
 import RetentionSubView from './RetentionSubView.vue'
+import AISettingsSubView from './AISettingsSubView.vue'
 
 const route = useRoute()
 const router = useRouter()
 
-// AI 助手（/api/v1/ai/*）后端当前未实现（按决定暂不做 AI 辅助运维），
-// 不放入导航，避免点开就请求不存在的接口报 JSON 解析错误；URL 带 tab=ai 时回退到默认分类。
+// AI 助手模型配置已接入后端 /api/v1/ai/config，恢复设置导航入口
 const panes = [
   { name: 'brand', label: '站点与品牌', comp: BrandSettingsSubView },
   { name: 'modules', label: '功能开关', comp: ModuleSettingsSubView },
   { name: 'pipeline', label: '告警管道', comp: AlertPipelineSubView },
   { name: 'selfmon', label: '系统自监控', comp: SelfMonitorSubView },
   { name: 'retention', label: '数据保留', comp: RetentionSubView },
+  { name: 'ai', label: 'AI 助手', comp: AISettingsSubView },
 ]
 
 const isValidTab = (t) => panes.some((p) => p.name === t)

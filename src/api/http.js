@@ -187,6 +187,9 @@ const api = {
   getAIConfig: () => request('/api/v1/ai/config'),
   saveAIConfig: (cfg) => api.put('/api/v1/ai/config', cfg),
   testAIConfig: () => api.post('/api/v1/ai/config/test', {}),
+  // 全局机器人：当前监控态势分析摘要与运维问答
+  aiAnalysis: () => request('/api/v1/ai/analysis'),
+  aiChat: (payload) => api.post('/api/v1/ai/chat', payload),
   // 诊断：上下文由服务端按调用者的资源范围组装（前端只传对象标识）。
   diagnoseAI: (payload) => api.post('/api/v1/ai/diagnose', payload),
   // 告警自动调查结果：按告警的稳定 ID 查最近一次。
