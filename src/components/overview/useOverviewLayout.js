@@ -1,8 +1,11 @@
 import { ref } from 'vue'
+import { INTELLIGENCE_ENABLED } from '../../config/features'
 
 const STORAGE_KEY = 'yingzhao-overview-layout'
 
 // 首页区块默认配置（顺序即默认排列，span 为 12 栅格占比）
+// 智能运维区块依赖尚未实现的 /api/v1/analysis/*，开关关闭时不进入默认布局，
+// 旧本地布局中残留的 intelligence 也会在 load() 末尾被过滤掉。
 const defaultBlocks = [
   { key: 'todos', title: '待我处理', span: 12, visible: true },
   { key: 'health', title: '系统健康度', span: 4, visible: true },
@@ -10,7 +13,7 @@ const defaultBlocks = [
   { key: 'criticalAlerts', title: '紧急告警', span: 4, visible: true },
   { key: 'hostOverview', title: '主机概览', span: 12, visible: true },
   { key: 'middleware', title: '中间件概览', span: 12, visible: true },
-  { key: 'intelligence', title: '智能运维', span: 12, visible: true },
+  ...(INTELLIGENCE_ENABLED ? [{ key: 'intelligence', title: '智能运维', span: 12, visible: true }] : []),
   { key: 'recentAlerts', title: '最近告警', span: 12, visible: true },
 ]
 

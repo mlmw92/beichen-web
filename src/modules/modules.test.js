@@ -21,6 +21,11 @@ describe('模块目录与开关 store', () => {
     expect(pageDomain['assets']).toBe('assets')
   })
 
+  it('后端未实现的智能分析不进入侧栏目录', () => {
+    const alerting = moduleGroups.find((g) => g.key === 'alerting')
+    expect(alerting.items.map((i) => i.key)).not.toContain('intelligence')
+  })
+
   it('不可关闭项与设计稿一致', () => {
     expect(isLocked('overview')).toBe(true)
     expect(isLocked('alerts')).toBe(true)

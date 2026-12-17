@@ -4,6 +4,7 @@ import { getToken } from '../api/http'
 import { useAuth } from '../composables/useAuth'
 import { useModules } from '../composables/useModules'
 import { moduleKeyForRoute, pageDomain } from '../modules/catalog'
+import { INTELLIGENCE_ENABLED } from '../config/features'
 import { installChunkReload } from './chunkReload'
 
 const routes = [
@@ -55,7 +56,14 @@ const routes = [
       // 采集项模板管理（读为 middleware:read；写操作由后端 middleware:write 校验，前端按钮同权限门控）
 
       { path: 'alerts', name: 'alerts', component: () => import('../components/AlertsView.vue'), meta: { perm: 'alerts:read' } },
-      { path: 'intelligence', name: 'intelligence', component: () => import('../components/intelligence/IntelligenceView.vue'), meta: { perm: 'nodes:read' } },
+      // 智能分析后端尚未实现：开关关闭时深链访问直接回首页，避免请求不存在的接口
+      {
+        path: 'intelligence',
+        name: 'intelligence',
+        component: () => import('../components/intelligence/IntelligenceView.vue'),
+        meta: { perm: 'nodes:read' },
+        beforeEnter: () => (INTELLIGENCE_ENABLED ? true : { path: '/' }),
+      },
       { path: 'dialtest', name: 'dialtest', component: () => import('../components/DialTestView.vue'), meta: { perm: 'probe:read' } },
       { path: 'report', name: 'report', component: () => import('../components/ReportView.vue'), meta: { perm: 'report:read' } },
       { path: 'system/upgrade', name: 'system-upgrade', component: () => import('../components/UpgradeView.vue'), meta: { perm: 'system:upgrade' } },

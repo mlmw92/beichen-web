@@ -2,6 +2,7 @@
 //
 // 为什么单独成文件：这些地方都要回答「某个页面属于哪个域、是否被关闭」。
 // 各自维护一份清单必然漂移（例如关了模块但命令面板还能搜到）。
+import { INTELLIGENCE_ENABLED } from '../config/features'
 import {
   Monitor,
   Connection,
@@ -74,7 +75,10 @@ export const moduleGroups = [
     icon: Bell,
     items: [
       { key: 'alerts', to: '/alerts', label: '告警中心', icon: Bell, perm: 'alerts:read' },
-      { key: 'intelligence', to: '/intelligence', label: '智能分析', icon: Histogram, perm: 'nodes:read' },
+      // 智能分析后端接口（/api/v1/analysis/*）尚未实现，开关关闭时不展示入口
+      ...(INTELLIGENCE_ENABLED
+        ? [{ key: 'intelligence', to: '/intelligence', label: '智能分析', icon: Histogram, perm: 'nodes:read' }]
+        : []),
       { key: 'notify', to: '/notify', label: '通知配置', icon: Message, perm: 'notify:read' },
       { key: 'report', to: '/report', label: '巡检报告', icon: Document, perm: 'report:read' },
     ],

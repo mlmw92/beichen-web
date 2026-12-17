@@ -327,7 +327,7 @@
 
       <!-- AI 诊断：把台账信息、变更与关系交给模型，给下一步排查建议（只给建议，不改数据）。
            入口不按写权限门控——只读账号同样需要这条排障路径（与容器日志入口同一取向）。 -->
-      <div class="drawer-actions">
+      <div v-if="AI_ASSISTANT_ENABLED" class="drawer-actions">
         <AiDiagnosePanel kind="asset" :id="detail.id" />
       </div>
     </div>
@@ -341,6 +341,7 @@ import SectionCard from '../common/SectionCard.vue'
 import EmptyState from '../common/EmptyState.vue'
 import StatusPill from '../common/StatusPill.vue'
 import AiDiagnosePanel from '../ai/AiDiagnosePanel.vue'
+import { AI_ASSISTANT_ENABLED } from '../../config/features'
 import { useAssetTypes } from '../../composables/useAssetTypes'
 import {
   STATUS_TONE, statusLabel, fmtTime, relTime, attrText, labelList, kindShort, peerTypeLabel,

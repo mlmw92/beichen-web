@@ -531,8 +531,11 @@
         <div class="ev-field"><span>详情</span><span>{{ detail.message }}</span></div>
         <div class="ev-field"><span>开始</span><span>{{ fmt(detail.startsAt) }}</span></div>
         <div class="ev-field"><span>恢复</span><span>{{ detail.state === 'resolved' ? fmt(detail.endsAt) : '—' }}</span></div>
-        <div class="ev-chart-title">AI 调查</div>
-        <AIInvestigationPanel v-if="detail.id" :alert-id="detail.id" />
+        <!-- AI 调查后端接口尚未实现，开关关闭时不渲染入口 -->
+        <template v-if="AI_ASSISTANT_ENABLED">
+          <div class="ev-chart-title">AI 调查</div>
+          <AIInvestigationPanel v-if="detail.id" :alert-id="detail.id" />
+        </template>
         <!-- PromQL 规则的事件里 metric 存的是表达式，不是单一指标名：
              拿它去查 /query/range 必然失败（以前是 500）。这里直接不画单指标趋势。 -->
         <template v-if="!isPromQLEvent(detail) && detail.metric">
@@ -656,7 +659,7 @@
           >
             查看日志
           </el-button>
-          <AiDiagnosePanel v-if="detail.id" kind="alert" :id="detail.id" />
+          <AiDiagnosePanel v-if="AI_ASSISTANT_ENABLED && detail.id" kind="alert" :id="detail.id" />
           <el-button size="small" @click="drawer = false">返回</el-button>
         </div>
       </template>
@@ -677,6 +680,7 @@ import FilterChips from './common/FilterChips.vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { mwTrendOption } from '../charts/echarts'
 import http, { getToken } from '../api/http'
+import { AI_ASSISTANT_ENABLED } from '../config/features'
 import RuleModal from './RuleModal.vue'
 import TopologyGraph from './asset/TopologyGraph.vue'
 import AiDiagnosePanel from './ai/AiDiagnosePanel.vue'
