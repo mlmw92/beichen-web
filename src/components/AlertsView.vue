@@ -19,30 +19,66 @@
       <!-- 颜色只表达风险等级，不表达类别：只有「活跃告警」与「紧急」会整块变红，
            警告用琥珀，其余保持中性——否则六个数字一起上色，等于没有重点。 -->
       <div class="alert-stats" v-loading="statsLoading">
-        <div class="kpi" :class="{ 'kpi-alert': stats.firing > 0 }">
+        <button
+          type="button"
+          class="kpi"
+          :class="{ 'kpi-alert': stats.firing > 0, active: activeCard === 'firing' }"
+          title="只看活跃告警"
+          @click="applyCardFilter('firing')"
+        >
           <div class="kpi-label">活跃告警</div>
           <div class="kpi-value" :class="{ red: stats.firing > 0 }">{{ stats.firing }}</div>
-        </div>
-        <div class="kpi" :class="{ 'kpi-alert': stats.bySeverity.critical > 0 }">
+        </button>
+        <button
+          type="button"
+          class="kpi"
+          :class="{ 'kpi-alert': stats.bySeverity.critical > 0, active: activeCard === 'critical' }"
+          title="只看紧急告警"
+          @click="applyCardFilter('critical')"
+        >
           <div class="kpi-label">紧急</div>
           <div class="kpi-value" :class="{ red: stats.bySeverity.critical > 0 }">{{ stats.bySeverity.critical }}</div>
-        </div>
-        <div class="kpi">
+        </button>
+        <button
+          type="button"
+          class="kpi"
+          :class="{ active: activeCard === 'warning' }"
+          title="只看警告告警"
+          @click="applyCardFilter('warning')"
+        >
           <div class="kpi-label">警告</div>
           <div class="kpi-value" :class="{ amber: stats.bySeverity.warning > 0 }">{{ stats.bySeverity.warning }}</div>
-        </div>
-        <div class="kpi">
+        </button>
+        <button
+          type="button"
+          class="kpi"
+          :class="{ active: activeCard === 'info' }"
+          title="只看信息告警"
+          @click="applyCardFilter('info')"
+        >
           <div class="kpi-label">信息</div>
           <div class="kpi-value">{{ stats.bySeverity.info }}</div>
-        </div>
-        <div class="kpi">
+        </button>
+        <button
+          type="button"
+          class="kpi"
+          :class="{ active: activeCard === 'suppressed' }"
+          title="只看已抑制的活跃告警"
+          @click="applyCardFilter('suppressed')"
+        >
           <div class="kpi-label">已抑制</div>
           <div class="kpi-value gray">{{ stats.suppressed }}</div>
-        </div>
-        <div class="kpi">
+        </button>
+        <button
+          type="button"
+          class="kpi"
+          :class="{ active: activeCard === 'total' }"
+          title="查看近 24 小时告警事件"
+          @click="applyCardFilter('total')"
+        >
           <div class="kpi-label">24h 事件</div>
           <div class="kpi-value gray">{{ stats.total }}</div>
-        </div>
+        </button>
       </div>
     </SectionCard>
 
@@ -760,6 +796,52 @@ const templates = ref([])
 const acks = ref({})
 const editing = ref(null)
 const eventFilter = ref('firing')
+// 概览卡片下钻产生的附加筛选：级别 / 只看已抑制 / 近 24 小时
+const severityFilter = ref('')
+const suppressedOnly = ref(false)
+const recentOnly = ref(false)
+
+// 当前高亮的概览卡片；用户手动切到「已恢复 / 全部」时不高亮任何卡片
+const activeCard = computed(() => {
+  if (recentOnly.value) return 'total'
+  if (eventFilter.value !== 'firing') return ''
+  if (suppressedOnly.value) return 'suppressed'
+  if (severityFilter.value) return severityFilter.value
+  return 'firing'
+})
+
+// 点击概览卡片：把卡片口径落到事件表筛选上
+function applyCardFilter(key) {
+  if (key === 'total') {
+    eventFilter.value = ''
+    severityFilter.value = ''
+    suppressedOnly.value = false
+    recentOnly.value = true
+    return
+  }
+  recentOnly.value = false
+  eventFilter.value = 'firing'
+  if (key === 'firing') {
+    severityFilter.value = ''
+    suppressedOnly.value = false
+  } else if (key === 'suppressed') {
+    severityFilter.value = ''
+    suppressedOnly.value = true
+  } else {
+    severityFilter.value = key
+    suppressedOnly.value = false
+  }
+}
+
+// 手动切换「活跃 / 已恢复 / 全部」时清掉卡片附加筛选，避免隐藏条件残留
+watch(eventFilter, (v) => {
+  if (v !== 'firing') {
+    severityFilter.value = ''
+    suppressedOnly.value = false
+  } else {
+    recentOnly.value = false
+  }
+})
 // 首页研判条「查看详情」会带 node / rule 深链过来，这里接住并落成可撤销的筛选条。
 // 此前深链只支持 newLogRule（日志→建规则），node 被当成模板参数用掉就丢了，
 // 用户到了告警中心还得自己在几百条里再找一遍那条研判告警。
@@ -784,16 +866,25 @@ const alertChips = computed(() => {
   const chips = []
   if (nodeFilter.value) chips.push({ key: 'node', label: '节点', value: nodeFilter.value })
   if (ruleFilter.value) chips.push({ key: 'rule', label: '规则', value: ruleFilter.value })
+  if (severityFilter.value) chips.push({ key: 'severity', label: '级别', value: sevLabel(severityFilter.value) })
+  if (suppressedOnly.value) chips.push({ key: 'suppressed', label: '抑制', value: '已抑制' })
+  if (recentOnly.value) chips.push({ key: 'recent', label: '时间', value: '近 24 小时' })
   return chips
 })
 function removeAlertChip(key) {
   if (key === 'node') nodeFilter.value = ''
   if (key === 'rule') ruleFilter.value = ''
+  if (key === 'severity') severityFilter.value = ''
+  if (key === 'suppressed') suppressedOnly.value = false
+  if (key === 'recent') recentOnly.value = false
   syncAlertQuery()
 }
 function clearAlertChips() {
   nodeFilter.value = ''
   ruleFilter.value = ''
+  severityFilter.value = ''
+  suppressedOnly.value = false
+  recentOnly.value = false
   syncAlertQuery()
 }
 // 清掉筛选时同步清 URL：否则刷新页面又被参数带回筛选态，用户会以为"数据丢了"
@@ -881,6 +972,9 @@ const filteredAlerts = computed(() =>
     state: eventFilter.value,
     node: nodeFilter.value,
     rule: ruleFilter.value,
+    severity: severityFilter.value,
+    suppressed: suppressedOnly.value,
+    withinHours: recentOnly.value ? 24 : 0,
   })
 )
 
@@ -898,6 +992,9 @@ watch(filteredAlerts, () => {
 watch([evPageSize, eventFilter], () => {
   evCurrentPage.value = 1
   loadAlerts()
+})
+watch([severityFilter, suppressedOnly, recentOnly], () => {
+  evCurrentPage.value = 1
 })
 
 function ackKey(e) {
@@ -985,7 +1082,10 @@ async function loadAlerts() {
   alertsLoading.value = true
   try {
     const state = eventFilter.value === 'firing' ? 'active' : eventFilter.value
-    const suffix = state ? `?state=${encodeURIComponent(state)}` : ''
+    // 非活跃列表最多取 200 条，与 /alerts/stats 的近 24h 统计口径（RECENT_LIMIT=200）对齐
+    const suffix = state === 'active'
+      ? '?state=active'
+      : (state ? `?state=${encodeURIComponent(state)}&limit=200` : '?limit=200')
     const data = await http.get('/api/v1/alerts' + suffix)
     if (generation !== loadGeneration) return
     alerts.value = data.alerts || []
@@ -1680,8 +1780,29 @@ onUnmounted(() => {
   margin-bottom: 0;
 }
 .alert-stats .kpi {
+  display: block;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
   background: var(--s2);
   box-shadow: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.alert-stats .kpi:hover {
+  border-color: var(--accent);
+}
+.alert-stats .kpi:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.alert-stats .kpi.active {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.alert-stats .kpi.active .kpi-label {
+  color: var(--accent);
 }
 /* 异常指标整块变红：不用色条，避免与"选中/激活"语义混淆 */
 .alert-stats .kpi.kpi-alert {

@@ -116,6 +116,47 @@ describe('AiRobot 全局机器人', () => {
     expect(http.aiChat.mock.calls[0][0].question).toBe(chip.text())
   })
 
+  it('AI 回复与分析气泡按 Markdown 渲染，不显示原始星号与反引号', async () => {
+    http.aiAnalysis.mockResolvedValue({
+      enabled: true,
+      ready: true,
+      summary: '重点异常：\n- **主机离线** `beichen-probe`',
+    })
+    http.aiChat.mockResolvedValue({
+      answer: '1. **主机离线**\n- `beichen-probe` 已离线',
+    })
+    const w = mountRobot()
+    await flushPromises()
+
+    expect(w.find('.ai-robot-bubble strong').text()).toBe('主机离线')
+    expect(w.find('.ai-robot-bubble code').text()).toBe('beichen-probe')
+    expect(w.find('.ai-robot-bubble').text()).not.toContain('**')
+
+    await w.find('.ai-robot-toggle').trigger('click')
+    await w.find('.ai-chat-input').setValue('系统怎么样？')
+    await w.find('.ai-chat-send').trigger('click')
+    await flushPromises()
+
+    const answer = w.find('.ai-msg-assistant .ai-msg-content')
+    expect(answer.find('strong').text()).toBe('主机离线')
+    expect(answer.find('code').text()).toBe('beichen-probe')
+    expect(answer.find('ol li').exists()).toBe(true)
+    expect(answer.find('ul li').exists()).toBe(true)
+  })
+
+  it('点击机器人以外的区域会收起问答面板与气泡', async () => {
+    const w = mountRobot()
+    await flushPromises()
+    await w.find('.ai-robot-toggle').trigger('click')
+    expect(w.find('.ai-chat-panel').exists()).toBe(true)
+
+    document.body.click()
+    await flushPromises()
+
+    expect(w.find('.ai-chat-panel').exists()).toBe(false)
+    expect(w.find('.ai-robot-bubble').exists()).toBe(false)
+  })
+
   it('问答失败时在对话里展示错误信息', async () => {
     http.aiChat.mockRejectedValue(new Error('AI 端点返回 401'))
     const w = mountRobot()

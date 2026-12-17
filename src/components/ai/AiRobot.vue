@@ -1,5 +1,5 @@
 <template>
-  <div class="ai-robot">
+  <div ref="rootEl" class="ai-robot">
     <!-- 头顶分析气泡：展示当前监控态势的 AI 摘要 -->
     <transition name="ai-pop">
       <div v-if="bubbleVisible && !panelOpen" class="ai-robot-bubble" role="status">
@@ -33,7 +33,7 @@
         <div class="ai-bubble-body">
           <span v-if="analysisLoading" class="ai-bubble-loading">正在分析当前监控态势…</span>
           <span v-else-if="analysisError" class="ai-bubble-error">{{ analysisError }}</span>
-          <span v-else class="ai-bubble-text">{{ bubbleText }}</span>
+          <div v-else class="ai-bubble-text" v-html="renderMarkdown(bubbleText)"></div>
         </div>
         <button class="ai-bubble-ask" type="button" @click="openPanel">点我问运维问题</button>
       </div>
@@ -73,7 +73,12 @@
           </div>
           <div v-for="(m, i) in messages" :key="i" class="ai-msg" :class="'ai-msg-' + m.role">
             <div class="ai-msg-role">{{ m.role === 'user' ? '我' : 'AI' }}</div>
-            <div class="ai-msg-content">{{ m.content }}</div>
+            <div
+              v-if="m.role === 'assistant' && !m.error"
+              class="ai-msg-content ai-msg-md"
+              v-html="renderMarkdown(m.content)"
+            ></div>
+            <div v-else class="ai-msg-content">{{ m.content }}</div>
           </div>
           <div v-if="sending" class="ai-msg ai-msg-assistant">
             <div class="ai-msg-role">AI</div>
@@ -121,8 +126,9 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import http from '../../api/http'
+import { renderMarkdown } from '../../utils/markdown'
 
 // 快捷问题：覆盖最常见的值班排查入口，点击后直接发送
 const quickQuestions = [
@@ -141,6 +147,7 @@ const messages = ref([])
 const question = ref('')
 const sending = ref(false)
 const msgBox = ref(null)
+const rootEl = ref(null)
 
 const bubbleText = computed(() => {
   const a = analysis.value
@@ -224,7 +231,22 @@ function send() {
   ask()
 }
 
-onMounted(loadAnalysis)
+// 点击页面其他区域时收起问答面板与气泡，避免遮挡页面内容
+function onDocumentClick(e) {
+  if (rootEl.value && e.target instanceof Node && !rootEl.value.contains(e.target)) {
+    panelOpen.value = false
+    bubbleVisible.value = false
+  }
+}
+
+onMounted(() => {
+  loadAnalysis()
+  document.addEventListener('click', onDocumentClick)
+})
+
+onBeforeUnmount(() => {
+  document.removeEventListener('click', onDocumentClick)
+})
 </script>
 
 <style scoped>
@@ -241,10 +263,12 @@ onMounted(loadAnalysis)
 .ai-robot-bubble {
   position: absolute;
   right: 0;
-  bottom: 72px;
-  width: 320px;
+  bottom: 86px;
+  width: 420px;
   max-width: calc(100vw - 44px);
-  padding: 12px 14px;
+  max-height: min(440px, calc(100vh - 140px));
+  overflow-y: auto;
+  padding: 14px 16px;
   border: 1px solid var(--bd, #2a3342);
   border-radius: var(--r-lg, 14px);
   background: var(--s1, #151b26);
@@ -305,10 +329,63 @@ onMounted(loadAnalysis)
 }
 
 .ai-bubble-body {
-  font-size: 13px;
-  line-height: 1.65;
-  white-space: pre-wrap;
+  font-size: 14px;
+  line-height: 1.75;
   word-break: break-word;
+}
+
+/* 模型输出经 renderMarkdown 转义后渲染，这里只负责排版 */
+.ai-bubble-text :deep(p),
+.ai-msg-md :deep(p) {
+  margin: 0 0 8px;
+}
+
+.ai-bubble-text :deep(p:last-child),
+.ai-msg-md :deep(p:last-child) {
+  margin-bottom: 0;
+}
+
+.ai-bubble-text :deep(ul),
+.ai-bubble-text :deep(ol),
+.ai-msg-md :deep(ul),
+.ai-msg-md :deep(ol) {
+  margin: 4px 0 10px;
+  padding-left: 20px;
+}
+
+.ai-bubble-text :deep(li),
+.ai-msg-md :deep(li) {
+  margin: 3px 0;
+}
+
+.ai-bubble-text :deep(h4),
+.ai-msg-md :deep(h4) {
+  margin: 10px 0 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.ai-bubble-text :deep(strong),
+.ai-msg-md :deep(strong) {
+  color: var(--t1, #f3f7fc);
+  font-weight: 600;
+}
+
+.ai-bubble-text :deep(code),
+.ai-msg-md :deep(code) {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.09);
+  color: #9ecbff;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.92em;
+}
+
+.ai-bubble-text :deep(hr),
+.ai-msg-md :deep(hr) {
+  margin: 10px 0;
+  border: none;
+  border-top: 1px solid var(--bd, #2a3342);
 }
 
 .ai-bubble-loading {
@@ -337,11 +414,11 @@ onMounted(loadAnalysis)
 .ai-chat-panel {
   position: absolute;
   right: 0;
-  bottom: 72px;
-  width: 380px;
-  max-width: calc(100vw - 44px);
-  height: 520px;
-  max-height: calc(100vh - 120px);
+  bottom: 86px;
+  width: 580px;
+  max-width: calc(100vw - 32px);
+  height: min(720px, calc(100vh - 120px));
+  min-height: 420px;
   display: flex;
   flex-direction: column;
   border: 1px solid var(--bd, #2a3342);
@@ -356,7 +433,7 @@ onMounted(loadAnalysis)
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 14px;
+  padding: 14px 16px;
   border-bottom: 1px solid var(--bd, #2a3342);
 }
 
@@ -367,7 +444,7 @@ onMounted(loadAnalysis)
 }
 
 .ai-chat-title {
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
 }
 
@@ -389,10 +466,10 @@ onMounted(loadAnalysis)
 .ai-chat-messages {
   flex: 1;
   overflow-y: auto;
-  padding: 12px 14px;
+  padding: 14px 16px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
 
 .ai-chat-empty {
@@ -429,8 +506,8 @@ onMounted(loadAnalysis)
 .ai-msg {
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  max-width: 92%;
+  gap: 4px;
+  max-width: 94%;
 }
 
 .ai-msg-user {
@@ -449,12 +526,16 @@ onMounted(loadAnalysis)
 }
 
 .ai-msg-content {
-  padding: 8px 10px;
+  padding: 10px 12px;
   border-radius: 10px;
-  font-size: 13px;
-  line-height: 1.6;
+  font-size: 14px;
+  line-height: 1.75;
   white-space: pre-wrap;
   word-break: break-word;
+}
+
+.ai-msg-md {
+  white-space: normal;
 }
 
 .ai-msg-user .ai-msg-content {
@@ -473,8 +554,8 @@ onMounted(loadAnalysis)
 
 .ai-chat-input-row {
   display: flex;
-  gap: 8px;
-  padding: 10px 12px;
+  gap: 10px;
+  padding: 12px 14px;
   border-top: 1px solid var(--bd, #2a3342);
 }
 
@@ -485,8 +566,8 @@ onMounted(loadAnalysis)
   border-radius: 8px;
   background: var(--bg, #0d1117);
   color: var(--t1, #e6edf5);
-  padding: 8px 10px;
-  font-size: 13px;
+  padding: 10px 12px;
+  font-size: 14px;
   outline: none;
 }
 

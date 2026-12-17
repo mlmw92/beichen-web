@@ -46,4 +46,38 @@ describe('filterAlerts', () => {
     expect(filterAlerts()).toEqual([])
     expect(filterAlerts({ alerts: [] })).toEqual([])
   })
+
+  it('按级别过滤', () => {
+    const list = [
+      { ruleName: 'a', node: 'n1', state: 'firing', severity: 'critical' },
+      { ruleName: 'b', node: 'n1', state: 'firing', severity: 'warning' },
+      { ruleName: 'c', node: 'n1', state: 'firing', severity: 'info' },
+    ]
+    expect(filterAlerts({ alerts: list, severity: 'critical' })).toHaveLength(1)
+    expect(filterAlerts({ alerts: list, severity: 'warning' })[0].ruleName).toBe('b')
+  })
+
+  it('只看已抑制告警', () => {
+    const list = [
+      { ruleName: 'a', node: 'n1', state: 'firing', suppressed: true },
+      { ruleName: 'b', node: 'n1', state: 'firing', suppressed: false },
+      { ruleName: 'c', node: 'n1', state: 'firing' },
+    ]
+    const r = filterAlerts({ alerts: list, suppressed: true })
+    expect(r).toHaveLength(1)
+    expect(r[0].ruleName).toBe('a')
+  })
+
+  it('按近 N 小时过滤：按 endsAt/startsAt 取事件时间，排除测试事件', () => {
+    const now = 1_700_000_000_000
+    const hour = 3600_000
+    const list = [
+      { ruleName: 'recent', state: 'resolved', startsAt: now - 2 * hour, endsAt: now - hour },
+      { ruleName: 'old', state: 'resolved', startsAt: now - 30 * hour, endsAt: now - 29 * hour },
+      { ruleName: 'test', state: 'firing', startsAt: now - hour, test: true },
+      { ruleName: 'future', state: 'firing', startsAt: now + hour },
+    ]
+    const r = filterAlerts({ alerts: list, withinHours: 24, now })
+    expect(r.map((x) => x.ruleName)).toEqual(['recent'])
+  })
 })
