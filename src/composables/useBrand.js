@@ -7,7 +7,7 @@ import http from '../api/http'
 const STORAGE_KEY = 'yingzhao_brand'
 
 function defaults() {
-  return { name: '英招', logo: '', footer: '', subtitle: '运维平台' }
+  return { name: '北辰', logo: '', footer: '', subtitle: '运维平台' }
 }
 
 function loadCache() {

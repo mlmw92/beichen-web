@@ -108,7 +108,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { useBrand } from '../../composables/useBrand'
 
 const { brand, saveBrand } = useBrand()
-const DEFAULTS = { name: '英招', logo: '', footer: '', subtitle: '运维平台' }
+const DEFAULTS = { name: '北辰', logo: '', footer: '', subtitle: '运维平台' }
 const form = ref({ ...DEFAULTS })
 const baseline = ref({ ...DEFAULTS })
 const fileInput = ref(null)
