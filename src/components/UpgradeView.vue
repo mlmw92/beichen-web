@@ -2,10 +2,10 @@
   <div class="upgrade-view">
     <PageHeader
       title="版本升级"
-      desc="上传服务端升级包并完成升级；升级前建议先查看当前版本与构建时间"
+      desc="上传 Agent 升级包并应用到 CDN；Server 升级将在后期提供"
     />
 
-    <!-- 页面级错误：升级失败时「待升级」卡片可能已被清空，错误必须有固定可见位置 -->
+    <!-- 页面级错误：应用失败时「待升级」卡片可能已被清空，错误必须有固定可见位置 -->
     <div v-if="applyError" class="page-error" role="alert">
       <el-icon class="pe-icon"><WarningFilled /></el-icon>
       <span class="pe-msg">{{ applyError }}</span>
@@ -19,50 +19,36 @@
       <el-button size="small" link @click="reloadAll">重新加载</el-button>
     </div>
 
-    <!-- 升级/回退进行中：把最长 40 秒的静默轮询变成可见的三步 -->
-    <SectionCard
-      v-if="applyPhase"
-      id="sec-progress"
-      :title="applyKind === 'rollback' ? '回退进行中' : '升级进行中'"
-      :subtitle="applyKind === 'rollback' ? '按所选版本替换文件并重启 monitor-server' : '替换 Server / Web / Agent 并重启 monitor-server'"
-    >
-      <ol class="steps">
-        <li
-          v-for="(s, i) in steps"
-          :key="s.key"
-          class="step"
-          :class="{
-            on: stepIndex === i + 1,
-            done: stepIndex > i + 1,
-            failed: applyPhase === 'failed' && stepIndex === i + 1,
-          }"
-        >
-          <span class="step-dot">
-            <el-icon v-if="stepIndex > i + 1"><Check /></el-icon>
-            <template v-else>{{ i + 1 }}</template>
-          </span>
-          <span class="step-text">{{ s.label }}</span>
-        </li>
-      </ol>
-      <div
-        class="step-hint"
-        :class="{ danger: applyPhase === 'failed', warn: applyPhase === 'timeout' }"
-      >{{ stepHint }}</div>
-      <div v-if="applyPhase === 'failed' || applyPhase === 'timeout'" class="step-actions">
-        <el-button size="small" @click="applyPhase = ''">关闭</el-button>
-      </div>
-    </SectionCard>
+    <!-- 升级类型页签：Server 升级（后期再做）与 Agent 升级分开 -->
+    <div class="subnav" role="tablist" aria-label="升级类型">
+      <button
+        type="button"
+        class="subnav-item"
+        :class="{ on: tab === 'agent' }"
+        role="tab"
+        :aria-selected="tab === 'agent'"
+        @click="tab = 'agent'"
+      >Agent 升级</button>
+      <button
+        type="button"
+        class="subnav-item"
+        :class="{ on: tab === 'server' }"
+        role="tab"
+        :aria-selected="tab === 'server'"
+        @click="tab = 'server'"
+      >Server 升级</button>
+    </div>
 
     <!-- 当前版本 -->
     <SectionCard id="sec-version" title="当前版本">
       <div class="ver-grid">
         <div class="ver-item">
-          <span class="ver-label">版本</span>
-          <span class="ver-val">{{ currentVersion.server || '...' }}</span>
+          <span class="ver-label">最新 Agent 版本</span>
+          <span class="ver-val">{{ currentVersion.agent || '未发布' }}</span>
         </div>
         <div class="ver-item">
-          <span class="ver-label">构建时间</span>
-          <span class="ver-val">{{ fmtBuildTime(currentVersion.buildTime) }}</span>
+          <span class="ver-label">Server 版本</span>
+          <span class="ver-val">{{ currentVersion.server || '...' }}</span>
         </div>
       </div>
       <div v-if="versionErr" class="load-hint">
@@ -70,8 +56,10 @@
       </div>
     </SectionCard>
 
+    <!-- Agent 升级 -->
+    <template v-if="tab === 'agent'">
     <!-- 上传 -->
-    <SectionCard id="sec-upload" title="上传升级包">
+    <SectionCard id="sec-upload" title="上传 Agent 升级包" subtitle="仅包含 agent 组件的升级包；应用后不重启 Server">
       <el-upload
         drag
         :show-file-list="false"
@@ -83,11 +71,11 @@
       >
         <el-icon class="el-icon--upload"><upload-filled /></el-icon>
         <div class="el-upload__text">
-          拖拽 upgrade 包到此，或<em>点击上传</em>
+          拖拽 Agent 升级包到此，或<em>点击上传</em>
         </div>
         <template #tip>
           <div class="el-upload__tip">
-            支持 *-upgrade.tar.gz（如 yingzhao-v1.30.80-upgrade.tar.gz）；最大 500MB
+            支持仅含 agent 组件的 tar.gz 升级包（如 beichen-agent-1.45.2-upgrade.tar.gz）；最大 500MB
           </div>
         </template>
       </el-upload>
@@ -116,7 +104,7 @@
     </SectionCard>
 
     <!-- 待应用 -->
-    <SectionCard v-if="pending" id="sec-pending" title="待升级">
+    <SectionCard v-if="pending" id="sec-pending" title="待应用的 Agent 升级包">
       <div class="pending-grid">
         <div class="pending-row">
           <span class="r-label">新版本</span>
@@ -127,23 +115,10 @@
           <span class="r-val">{{ fmtTime(pending.uploadedAt) }}</span>
         </div>
         <div class="pending-row">
-          <span class="r-label">Server</span>
-          <span class="r-val">
-            <el-tag v-if="pending.serverArch" type="success" size="small">{{ pending.serverArch }} · {{ fmtSize(pending.serverSize) }}</el-tag>
-            <el-tag v-else type="info" size="small">未包含本架构</el-tag>
-          </span>
-        </div>
-        <div class="pending-row">
-          <span class="r-label">Web</span>
-          <span class="r-val">
-            <el-tag type="success" size="small">{{ fmtSize(pending.webSize) }}</el-tag>
-          </span>
-        </div>
-        <div class="pending-row">
           <span class="r-label">Agent</span>
           <span class="r-val">
-            <el-tag v-for="a in pending.agentArches" :key="a" type="success" size="small" class="tag-gap">{{ a }}</el-tag>
-            <el-tag v-if="!pending.agentArches || !pending.agentArches.length" type="info" size="small">未包含</el-tag>
+            <el-tag v-for="a in pendingAgentArches" :key="a" type="success" size="small" class="tag-gap">{{ a }}</el-tag>
+            <el-tag v-if="!pendingAgentArches.length" type="info" size="small">未包含</el-tag>
           </span>
         </div>
         <div class="pending-row" v-if="pending.components && pending.components.length">
@@ -152,17 +127,25 @@
         </div>
       </div>
       <div class="action-row">
-        <el-button @click="cancelPending" :disabled="applying">取消</el-button>
+        <el-button @click="cancelPending" :disabled="agentApplying">取消</el-button>
         <el-button
           type="primary"
-          :loading="applying"
-          :disabled="applying || cooldown > 0 || !pending.serverArch"
-          @click="doApply"
-        >{{ cooldown > 0 ? `请等待 ${cooldown}s` : '立即升级' }}</el-button>
+          :loading="agentApplying"
+          :disabled="agentApplying || !canApplyAgent"
+          @click="applyAgentPackage"
+        >立即应用</el-button>
       </div>
       <el-alert
-        v-if="!pending.serverArch"
-        title="升级包未包含当前平台架构的 Server，无法执行升级。请联系管理员获取适配当前架构的升级包。"
+        v-if="!pendingAgentArches.length"
+        title="升级包未包含 Agent 组件，无法应用。"
+        type="warning"
+        show-icon
+        :closable="false"
+        class="card-alert"
+      />
+      <el-alert
+        v-else-if="hasNonAgentComponents"
+        title="当前仅支持 Agent 升级包，请上传仅包含 agent 组件的升级包；Server 升级将在后期提供。"
         type="warning"
         show-icon
         :closable="false"
@@ -170,9 +153,9 @@
       />
     </SectionCard>
 
-    <!-- 升级历史与升级包合成一张表：每行既是"这次升级做了什么"，也直接显示该版本的
-         升级包还在不在，并就地回退/删除 —— 分成两块时同一版本会出现两行、两个按钮。 -->
-    <SectionCard id="sec-history" title="升级历史">
+    <!-- 升级记录与升级包合成一张表：每行既是"这次做了什么"，也直接显示该版本的
+         升级包还在不在；Agent 页签只提供删除，不提供 Server 回退。 -->
+    <SectionCard id="sec-history" title="升级记录与升级包">
       <template #actions>
         <span v-if="archiveList.length" class="pkg-total">
           已保留 {{ archiveList.length }} 个升级包 · 合计 {{ fmtSize(archiveTotalSize) }}
@@ -184,8 +167,8 @@
           <EmptyState
             title="暂无升级记录"
             :hints="[
-              '上传升级包并应用后，这里会记录每一次升级与回退',
-              '升级包保留到被删除为止，删除后该版本无法再回退回来',
+              '上传 Agent 升级包并应用后，这里会记录每一次应用',
+              '升级包保留到被删除为止',
             ]"
           />
         </template>
@@ -201,7 +184,7 @@
           <template #default="{ row }">
             <span class="ver-cell">
               <span class="mono">v{{ row.version }}</span>
-              <el-tag v-if="row.version === currentVersion.server" type="success" size="small" effect="plain">当前运行</el-tag>
+              <el-tag v-if="row.version === currentVersion.agent" type="success" size="small" effect="plain">当前 Agent</el-tag>
             </span>
           </template>
         </el-table-column>
@@ -223,22 +206,14 @@
           </template>
         </el-table-column>
         <el-table-column prop="detail" label="详情" min-width="200" show-overflow-tooltip />
-        <el-table-column label="操作" width="210" fixed="right" class-name="op-col">
+        <el-table-column label="操作" width="120" fixed="right" class-name="op-col">
           <template #default="{ row }">
-            <el-button
-              size="small"
-              type="warning"
-              plain
-              :loading="rollingBack"
-              :disabled="!canRollbackTo(row.version) || rollingBack || deletingVersion !== '' || cooldown > 0"
-              @click="rollbackTo(row.version)"
-            >{{ cooldown > 0 ? `请等待 ${cooldown}s` : '回退到此版本' }}</el-button>
             <el-button
               size="small"
               type="danger"
               plain
               :loading="deletingVersion === row.version"
-              :disabled="!row.pkg || deletingVersion !== '' || rollingBack || row.version === currentVersion.server"
+              :disabled="!row.pkg || deletingVersion !== '' || row.version === currentVersion.agent"
               :title="deleteHint(row)"
               @click="deleteArchive(row.version)"
             >删除</el-button>
@@ -258,16 +233,36 @@
         @size-change="(s) => { historyPageSize = s; historyPage = 1 }"
       />
 
-      <!-- 危险区：回退与删除都是不可逆动作，与「刷新」明确隔离 -->
+      <!-- 危险区：删除不可逆，与「刷新」明确隔离 -->
       <div v-if="mergedRows.length" class="danger-zone hist-danger">
         <div class="dz-title">危险操作</div>
         <p class="dz-desc">
-          「回退到此版本」会按该版本重新替换 Server / Web / Agent 并重启 monitor-server，期间服务短暂不可用；
           「删除」会移除该版本的升级包，删除后不再可回退回来（需要时只能重新上传该版本的升级包）。
-          当前运行版本的升级包不能删除。
+          Server 升级与回退将在后期提供。
         </p>
       </div>
     </SectionCard>
+    </template>
+
+    <!-- Server 升级（后期再做） -->
+    <template v-else>
+      <SectionCard id="sec-server-deferred" title="Server 升级">
+        <el-alert
+          title="Server 升级后期再做"
+          type="info"
+          show-icon
+          :closable="false"
+        >
+          <template #default>
+            <p>
+              当前 Server 版本 {{ currentVersion.server || '-' }}。Java Server 的离线升级包、JAR/JRE 运行时布局适配与自动重启/回退尚未开放，
+              请勿使用旧升级包替换 Server；需要升级 Server 时由运维手动替换 beichen-server.jar 并重启 beichen-server 服务。
+            </p>
+            <p>Agent 升级请切换到「Agent 升级」页签。</p>
+          </template>
+        </el-alert>
+      </SectionCard>
+    </template>
 
     <!-- IP 地理库（独立入口：只替换归属地数据，不影响 Server/Web/Agent，不重启服务） -->
     <SectionCard id="sec-geoip" title="IP 地理库" subtitle="只替换归属地数据，不影响系统升级、不重启服务">
@@ -398,19 +393,21 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { UploadFilled, WarningFilled, Check } from '@element-plus/icons-vue'
+import { UploadFilled, WarningFilled } from '@element-plus/icons-vue'
 import http from '../api/http'
 import PageHeader from './common/PageHeader.vue'
 import SectionCard from './common/SectionCard.vue'
 import EmptyState from './common/EmptyState.vue'
 import { WEB_VERSION } from '../version'
 
-const currentVersion = ref({ server: WEB_VERSION }) // 初始用构建内嵌版本，加载后覆盖为 Server 实际运行版本
+const currentVersion = ref({ server: WEB_VERSION, agent: '' }) // 初始用构建内嵌版本，加载后覆盖为 Server 实际运行版本与最新 Agent 版本
 const pending = ref(null)
-const applying = ref(false)
+const agentApplying = ref(false) // 是否正在应用 Agent 升级包
 const applyError = ref('')
+// 当前升级类型页签：agent（Agent 升级，当前开放）/ server（Server 升级，后期再做）
+const tab = ref('agent')
 const history = ref([])
 const loadingHistory = ref(false)
 const historyPage = ref(1)
@@ -432,38 +429,22 @@ const loadErrors = computed(() => {
   return errs
 })
 
-// —— 升级/回退三步状态机 ——
-// 应用后最长 40 秒是静默轮询，用户不知道是卡住还是在重启；这里把阶段暴露出来。
-const applyPhase = ref('') // '' | 'submitted' | 'restarting' | 'verifying' | 'done' | 'failed' | 'timeout'
-const applyKind = ref('upgrade') // 'upgrade' | 'rollback'
-const steps = [
-  { key: 'submitted', label: '已提交' },
-  { key: 'restarting', label: '服务重启中' },
-  { key: 'verifying', label: '正在校验版本' },
-]
-const stepIndex = computed(() => {
-  const i = steps.findIndex((s) => s.key === applyPhase.value)
-  if (i >= 0) return i + 1
-  if (applyPhase.value === 'done' || applyPhase.value === 'failed') return 4
-  return 0
+// —— 待应用升级包是否为「仅含 Agent 组件」的升级包 ——
+// 升级包解析后 pending.components 列出包内组件；Agent 页签只允许应用仅含 agent 的包，
+// 避免误把含 Server/Web 的旧格式包当成 Agent 包应用（应用会触发 Server 重启与替换）。
+const pendingAgentArches = computed(() => pending.value?.agentArches || [])
+const hasNonAgentComponents = computed(() => {
+  if (!pending.value) return false
+  if (pending.value.serverArch || (pending.value.webSize || 0) > 0) return true
+  const comps = pending.value.components || []
+  return comps.some((c) => c.name !== 'agent')
 })
-const stepHint = computed(() => {
-  switch (applyPhase.value) {
-    case 'submitted':
-      return '升级请求已提交，服务端正在准备替换文件…'
-    case 'restarting':
-      return 'monitor-server 正在重启，Web 端短暂不可用，请勿关闭页面…'
-    case 'verifying':
-      return '服务已恢复响应，正在确认实际运行版本是否已切换到目标版本…'
-    case 'done':
-      return '升级完成，页面即将自动刷新。'
-    case 'failed':
-      return applyError.value || '升级未完成，请查看下方升级历史。'
-    case 'timeout':
-      return '等待超时：服务恢复较慢，请稍后手动刷新页面并核对当前版本。'
-    default:
-      return ''
-  }
+// 可应用条件：有待应用任务、包含 Agent 组件、不含 Server/Web 组件，且任务仍处于待应用状态
+const canApplyAgent = computed(() => {
+  if (!pending.value) return false
+  if (pending.value.status && pending.value.status !== 'pending') return false
+  if (!pendingAgentArches.value.length) return false
+  return !hasNonAgentComponents.value
 })
 
 // 历史事件 + 「已上传但从未应用」的升级包，合成一张表：后者保证每个保留的包都有行可回退/删除
@@ -499,8 +480,6 @@ const uploading = ref(false)
 const uploadProgress = ref(0)
 const uploadError = ref(null) // { name, reason }
 let lastUploadFile = null
-const cooldown = ref(0)
-let cooldownTimer = null
 
 async function loadCurrentVersion() {
   try {
@@ -531,12 +510,10 @@ async function loadHistory() {
   loadingHistory.value = false
 }
 
-// 已归档升级包：只要没被删除，对应版本就能回退回去；删除后即从清单消失。
+// 已归档升级包：只要没被删除，对应版本仍保留；删除后即从清单消失。
 const archiveList = ref([])
-const archiveVersions = computed(() => archiveList.value.map((p) => p.version))
 const archiveTotalSize = computed(() => archiveList.value.reduce((sum, p) => sum + (p.size || 0), 0))
 const archiveLoading = ref(false)
-const rollingBack = ref(false)
 const deletingVersion = ref('')
 
 async function loadArchive() {
@@ -568,9 +545,9 @@ async function reloadAll() {
 }
 
 async function deleteArchive(version) {
-  // 当前运行版本不允许删除：删掉它就没有「正在跑的这一版」的升级包了（服务端同样会拒）
-  if (version === currentVersion.value.server) {
-    ElMessage.warning('当前运行版本的升级包不能删除')
+  // 当前最新 Agent 版本的升级包不允许删除（服务端同样会拒）
+  if (version === currentVersion.value.agent) {
+    ElMessage.warning('当前 Agent 版本的升级包不能删除')
     return
   }
   try {
@@ -589,101 +566,6 @@ async function deleteArchive(version) {
     ElMessage.error('删除失败：' + e.message)
   } finally {
     deletingVersion.value = ''
-  }
-}
-
-// 切换/升级会重启当前 Server，HTTP 请求可能在响应返回前被主动断开，
-// 代理也可能因上游断开返回 502。不能只凭请求结果判断升级失败：等待服务恢复并确认
-// 实际运行版本后再刷新页面，避免服务未就绪时刷新到不可用页面。
-async function waitForServerVersion(targetVersion, timeout = 40000, warnOnTimeout = true) {
-  const deadline = Date.now() + timeout
-  applyPhase.value = 'restarting'
-  await new Promise((resolve) => setTimeout(resolve, 1200))
-  while (Date.now() < deadline) {
-    try {
-      const v = await http.get('/api/v1/version')
-      // 服务已恢复响应：进入"校验版本"阶段
-      applyPhase.value = 'verifying'
-      if (!targetVersion || v.server === targetVersion) {
-        applyPhase.value = 'done'
-        ElMessage.success('升级已完成，正在刷新页面…')
-        setTimeout(() => window.location.reload(), 1500)
-        return true
-      }
-    } catch (e) {
-      // Server 正在重启，继续轮询。
-      applyPhase.value = 'restarting'
-    }
-    await new Promise((resolve) => setTimeout(resolve, 1000))
-  }
-  applyPhase.value = 'timeout'
-  if (warnOnTimeout) ElMessage.warning('服务恢复较慢，请稍后手动刷新页面查看新版本。')
-  return false
-}
-
-async function confirmUpgradeAfterRestart(targetVersion, taskId) {
-  if (await waitForServerVersion(targetVersion, 40000, false)) return
-
-  try {
-    const r = await http.get('/api/v1/system/upgrade/history')
-    history.value = r.history || []
-    const failed = history.value.find((entry) => entry.id === taskId && entry.action === 'apply')
-    if (failed?.result === 'failed') {
-      applyError.value = failed.detail || '升级未完成，请查看升级历史。'
-      applyPhase.value = 'failed'
-      ElMessage.error('升级失败：' + applyError.value)
-      return
-    }
-    const current = await http.get('/api/v1/system/upgrade/current')
-    if (current.current?.id === taskId && current.current.status === 'failed') {
-      applyError.value = current.current.error || '升级未完成，请查看升级历史。'
-      applyPhase.value = 'failed'
-      ElMessage.error('升级失败：' + applyError.value)
-      return
-    }
-  } catch (e) {
-    // 服务尚未恢复，无法读取升级结果；不能仅凭 502 判断失败。
-  }
-  ElMessage.warning('暂时无法确认升级结果，请稍后刷新页面并查看当前版本和升级历史。')
-}
-
-function isRestartDisconnect(error) {
-  return /Failed to fetch|网络错误|NetworkError|fetch|HTTP 502/i.test(error?.message || '')
-}
-
-// 该版本是否可回退：升级包仍保留（未被删除）、且不是当前运行版本。
-function canRollbackTo(version) {
-  if (!version || version === currentVersion.value.server) return false
-  return archiveVersions.value.includes(version)
-}
-
-async function rollbackTo(version) {
-  try {
-    await ElMessageBox.confirm(
-      `确认回退到版本 v${version}？将按该版本重新替换 Server / Web / Agent 并重启 monitor-server，期间服务短暂不可用。该操作同样会生成备份，可继续向后回退或再回退。`,
-      '回退到指定版本',
-      { type: 'warning', confirmButtonText: '回退', cancelButtonText: '取消' }
-    )
-  } catch { return }
-  applyKind.value = 'rollback'
-  applyPhase.value = 'submitted'
-  rollingBack.value = true
-  try {
-    await http.post('/api/v1/system/upgrade/rollback-to', { version, operator: 'web' })
-    ElMessage.success(`已回退到 v${version}，server 即将重启…`)
-    startCooldown(15)
-    await waitForServerVersion(version)
-  } catch (e) {
-    if (isRestartDisconnect(e)) {
-      startCooldown(15)
-      await waitForServerVersion(version)
-      return
-    }
-    applyPhase.value = ''
-    ElMessage.error('回退失败：' + e.message)
-    await loadArchive()
-  } finally {
-    rollingBack.value = false
   }
 }
 
@@ -709,7 +591,7 @@ async function onUpload(option) {
     uploadProgress.value = 100
     pending.value = task
     await loadArchive()
-    ElMessage.success('升级包解析成功：v' + task.version)
+    ElMessage.success('Agent 升级包解析成功：v' + task.version)
     option.onSuccess && option.onSuccess(task)
   } catch (e) {
     // 就地错误区：文件名 + 原因 + 重试
@@ -738,53 +620,39 @@ function cancelPending() {
   applyError.value = ''
 }
 
-async function doApply() {
+// 应用仅含 Agent 组件的升级包：服务端只替换 CDN 中的 Agent 二进制与 VERSION，
+// 不重启 Server，因此不需要等待重启或校验 Server 版本。
+async function applyAgentPackage() {
+  if (!canApplyAgent.value) return
+  const version = pending.value?.version || ''
   try {
     await ElMessageBox.confirm(
-      '升级 Server 会重启 monitor-server，期间 Web 端将短暂不可用。新 Agent 二进制将复制到自带 CDN，但不会自动推送到主机（请到「主机列表」手动点击「升级」）。是否继续？',
-      '确认升级',
-      { type: 'warning', confirmButtonText: '立即升级', cancelButtonText: '取消' }
+      `确认应用 Agent 升级包 v${version}？新 Agent 二进制将发布到自带 CDN，不会重启 Server，也不会自动推送到主机（请到「主机列表」手动点击「升级」）。`,
+      '确认应用 Agent 升级包',
+      { type: 'warning', confirmButtonText: '立即应用', cancelButtonText: '取消' }
     )
   } catch { return }
-  applying.value = true
+  agentApplying.value = true
   applyError.value = ''
-  applyKind.value = 'upgrade'
-  applyPhase.value = 'submitted'
-  const targetVersion = pending.value?.version || ''
-  const taskId = pending.value?.id
   try {
     await http.post('/api/v1/system/upgrade/apply?operator=web', {})
-    ElMessage.success('升级已提交，server 即将重启（约 5-15 秒）…')
-    startCooldown(15)
-    await waitForServerVersion(targetVersion)
+    pending.value = null
+    ElMessage.success('Agent 升级包已应用，主机列表将提示 Agent 更新')
+    await Promise.all([loadCurrentVersion(), loadPending(), loadHistory(), loadArchive()])
   } catch (e) {
-    if (isRestartDisconnect(e)) {
-      startCooldown(15)
-      await confirmUpgradeAfterRestart(targetVersion, taskId)
-      return
-    }
-    applyPhase.value = 'failed'
     applyError.value = e.message
-    ElMessage.error('升级失败：' + e.message)
+    ElMessage.error('应用失败：' + e.message)
     await loadPending()
     await loadHistory()
     await loadArchive()
   } finally {
-    applying.value = false
+    agentApplying.value = false
   }
 }
 
 function fmtTime(s) {
   if (!s) return '-'
   return new Date(s).toLocaleString()
-}
-function fmtBuildTime(s) {
-  if (!s || s === 'unknown') return '-'
-  try {
-    return new Date(s).toLocaleString()
-  } catch {
-    return s
-  }
 }
 // 动作串来自服务端：apply / rollback_to（rollback 为历史值），合成行为 upload
 function actionLabel(a) {
@@ -812,7 +680,7 @@ function resultTagType(r) {
 // 删除按钮禁用时的原因（禁用态看不出原因就只能猜）
 function deleteHint(row) {
   if (!row.pkg) return '该版本的升级包已删除'
-  if (row.version === currentVersion.value.server) return '当前运行版本的升级包不能删除'
+  if (row.version === currentVersion.value.agent) return '当前 Agent 版本的升级包不能删除'
   return ''
 }
 function fmtSize(b) {
@@ -909,28 +777,12 @@ async function doGeoipTest() {
   }
 }
 
-function startCooldown(sec) {
-  clearInterval(cooldownTimer)
-  cooldown.value = sec
-  cooldownTimer = setInterval(() => {
-    cooldown.value -= 1
-    if (cooldown.value <= 0) {
-      clearInterval(cooldownTimer)
-      cooldownTimer = null
-    }
-  }, 1000)
-}
-
 onMounted(async () => {
   await loadCurrentVersion()
   await loadPending()
   await loadHistory()
   await loadArchive()
   await loadGeoip()
-})
-
-onUnmounted(() => {
-  if (cooldownTimer) clearInterval(cooldownTimer)
 })
 </script>
 

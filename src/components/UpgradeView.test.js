@@ -8,203 +8,129 @@ vi.mock('../api/http', () => ({
   default: { get: vi.fn(), post: vi.fn(), upload: vi.fn() },
 }))
 
-// 用真实 Element Plus 挂载（要断言表格行）；只把消息提示换成间谍，避免测试里弹提示。
+// 用真实 Element Plus 挂载（要断言表格行与页签）；只把消息提示换成间谍，避免测试里弹提示。
 const msgSuccess = vi.spyOn(ElMessage, 'success').mockImplementation(() => {})
 const msgError = vi.spyOn(ElMessage, 'error').mockImplementation(() => {})
-const msgWarning = vi.spyOn(ElMessage, 'warning').mockImplementation(() => {})
 vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue(true)
 
 function mountView() {
   return mount(UpgradeView, {
     global: {
       plugins: [ElementPlus],
-      stubs: { 'el-upload': { template: '<div />' } },
+      stubs: { 'el-upload': { template: '<div class="upload-stub" />' } },
     },
   })
 }
 
+let wrapper
+let pendingTask
+let history
+let archive
+
 beforeEach(() => {
   vi.clearAllMocks()
+  pendingTask = null
+  history = []
+  archive = []
+  http.get.mockImplementation(async (path) => {
+    if (path === '/api/v1/version') {
+      return { server: '0.1.0-SNAPSHOT', agent: '1.45.1', buildTime: '' }
+    }
+    if (path === '/api/v1/system/upgrade/current') return { current: pendingTask }
+    if (path === '/api/v1/system/upgrade/history') return { history }
+    if (path === '/api/v1/system/upgrade/archive') return { versions: archive }
+    if (path === '/api/v1/system/geoip') return { source: 'builtin' }
+    throw new Error(`未知路径: ${path}`)
+  })
+  http.post.mockResolvedValue({ status: 'success' })
 })
 
-describe('UpgradeView 升级请求收到 502 时确认实际结果', () => {
-  let wrapper
-  let history
-  let runningVersion
+afterEach(() => {
+  if (wrapper) wrapper.unmount()
+  wrapper = undefined
+})
 
-  beforeEach(() => {
-    history = []
-    runningVersion = '1.27.1'
-    http.get.mockImplementation(async (path) => {
-      if (path === '/api/v1/version') return { server: runningVersion, buildTime: '' }
-      if (path === '/api/v1/system/upgrade/current') return {
-        current: { id: 'upgrade-1', version: '1.28.0', status: 'pending', serverArch: 'amd64', components: [], agentArches: [] },
-      }
-      if (path === '/api/v1/system/upgrade/history') return { history }
-      if (path === '/api/v1/system/upgrade/archive') return { versions: [] }
-      if (path === '/api/v1/system/geoip') return { source: 'builtin' }
-      throw new Error(`未知路径: ${path}`)
-    })
-    http.post.mockRejectedValue(new Error('HTTP 502'))
-  })
+function applyButton() {
+  return wrapper.findAll('button').find((b) => b.text().includes('立即应用'))
+}
 
-  afterEach(() => {
-    if (wrapper) wrapper.unmount()
-    wrapper = undefined
-    vi.useRealTimers()
-  })
-
-  async function applyUpgrade() {
+describe('UpgradeView Server 与 Agent 升级分开', () => {
+  it('默认展示 Agent 升级与最新 Agent 版本，Server 升级页签显示后期再做占位', async () => {
     wrapper = mountView()
     await flushPromises()
-    vi.useFakeTimers()
-    const applyButton = wrapper.findAll('button').find((b) => b.text().includes('立即升级'))
-    expect(applyButton).toBeDefined()
-    await applyButton.trigger('click')
+
+    expect(wrapper.text()).toContain('Agent 升级')
+    expect(wrapper.text()).toContain('最新 Agent 版本')
+    expect(wrapper.text()).toContain('1.45.1')
+
+    await wrapper.findAll('.subnav-item').find((b) => b.text().includes('Server 升级')).trigger('click')
     await flushPromises()
-  }
 
-  it('502 后新版本已运行时提示成功，不误报升级失败', async () => {
-    await applyUpgrade()
-    runningVersion = '1.28.0'
+    expect(wrapper.text()).toContain('后期再做')
+    expect(wrapper.find('#sec-upload').exists()).toBe(false)
+    expect(wrapper.find('#sec-pending').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('回退到此版本')
+  })
 
-    await vi.advanceTimersByTimeAsync(1200)
+  it('仅含 Agent 组件的升级包可立即应用，且不进入 Server 重启等待流程', async () => {
+    pendingTask = {
+      id: 'u1', version: '1.45.2', status: 'pending', serverArch: '', webSize: 0,
+      agentArches: ['amd64'],
+      components: [{ name: 'agent', arch: 'amd64', checksum: 'sha256:abc' }],
+    }
+    wrapper = mountView()
+    await flushPromises()
 
-    expect(msgSuccess).toHaveBeenCalledWith('升级已完成，正在刷新页面…')
+    expect(wrapper.text()).toContain('v1.45.2')
+    const btn = applyButton()
+    expect(btn).toBeTruthy()
+    expect(btn.attributes('disabled')).toBeUndefined()
+    await btn.trigger('click')
+    await flushPromises()
+
+    expect(http.post).toHaveBeenCalledWith('/api/v1/system/upgrade/apply?operator=web', {})
+    expect(msgSuccess).toHaveBeenCalledWith(expect.stringContaining('Agent 升级包已应用'))
     expect(msgError).not.toHaveBeenCalled()
   })
 
-  it('502 后版本未变化且升级历史记录失败时展示真实失败原因', async () => {
-    await applyUpgrade()
-    history = [{ id: 'upgrade-1', version: '1.28.0', action: 'apply', result: 'failed', detail: '替换 web 失败：磁盘空间不足' }]
+  it('包含 Server/Web 组件的升级包在 Agent 页签提示仅支持 Agent 升级包并禁用应用', async () => {
+    pendingTask = {
+      id: 'u2', version: '0.2.0', status: 'pending', serverArch: 'amd64', webSize: 1024,
+      agentArches: ['amd64'],
+      components: [{ name: 'server', arch: 'amd64', checksum: 'sha256:abc' }],
+    }
+    wrapper = mountView()
+    await flushPromises()
 
-    await vi.advanceTimersByTimeAsync(41000)
-
-    expect(msgError).toHaveBeenCalledWith(expect.stringContaining('磁盘空间不足'))
-    expect(msgSuccess).not.toHaveBeenCalled()
+    expect(wrapper.text()).toContain('仅支持 Agent 升级包')
+    expect(applyButton().attributes('disabled')).toBeDefined()
   })
 
-  it('502 后版本未变化且任务记录失败时展示任务错误', async () => {
-    const originalGet = http.get.getMockImplementation()
-    http.get.mockImplementation(async (path) => {
-      if (path === '/api/v1/system/upgrade/current') return {
-        current: { id: 'upgrade-1', version: '1.28.0', status: 'failed', error: '备份 server 失败：权限不足', serverArch: 'amd64', components: [], agentArches: [] },
-      }
-      return originalGet(path)
-    })
-    await applyUpgrade()
+  it('不含 Agent 组件的升级包禁用应用并提示', async () => {
+    pendingTask = {
+      id: 'u3', version: '0.2.0', status: 'pending', serverArch: '', webSize: 1024,
+      agentArches: [],
+      components: [{ name: 'web', checksum: 'sha256:abc' }],
+    }
+    wrapper = mountView()
+    await flushPromises()
 
-    await vi.advanceTimersByTimeAsync(41000)
-
-    expect(msgError).toHaveBeenCalledWith(expect.stringContaining('权限不足'))
-    expect(msgSuccess).not.toHaveBeenCalled()
+    expect(wrapper.text()).toContain('未包含 Agent 组件')
+    expect(applyButton().attributes('disabled')).toBeDefined()
   })
 
-  it('502 后既无目标版本也无失败记录时提示结果待确认', async () => {
-    await applyUpgrade()
-
-    await vi.advanceTimersByTimeAsync(41000)
-
-    expect(msgWarning).toHaveBeenCalledWith(expect.stringContaining('无法确认升级结果'))
-    expect(msgError).not.toHaveBeenCalled()
-    expect(msgSuccess).not.toHaveBeenCalled()
-  })
-
-  it('普通服务端 500 错误直接提示失败，不进入重启确认流程', async () => {
-    http.post.mockRejectedValue(new Error('替换 server 失败'))
-    await applyUpgrade()
-
-    expect(msgError).toHaveBeenCalledWith('升级失败：替换 server 失败')
-    expect(msgSuccess).not.toHaveBeenCalled()
-  })
-})
-
-// 升级历史与升级包已合并成一张表：一行同时给出「这次做了什么」与「该版本的包还在不在」。
-describe('UpgradeView 升级历史与升级包（合并为一张表）', () => {
-  let wrapper
-  let archive
-  let history
-
-  function rowFor(version) {
-    return wrapper.findAll('.el-table__row').find((r) => r.text().includes('v' + version))
-  }
-  function buttonOf(row, label) {
-    return row.findAll('button').find((b) => b.text().includes(label))
-  }
-
-  beforeEach(() => {
+  it('升级记录展示历史与升级包，可删除但不提供回退按钮', async () => {
     history = [
-      { id: 'h1', version: '1.28.0', action: 'apply', result: 'success', detail: '', at: '2026-10-08T10:00:00Z' },
-      { id: 'h2', version: '1.27.1', action: 'apply', result: 'success', detail: '', at: '2026-10-07T10:00:00Z' },
-      // 包已被删除的历史版本：只能看记录，不能再切换
-      { id: 'h3', version: '1.26.0', action: 'rollback_to', result: 'success', detail: '', at: '2026-10-06T10:00:00Z' },
+      { id: 'h1', version: '1.45.1', action: 'apply', result: 'success', detail: '', at: '2026-12-17T10:00:00Z' },
+      { id: 'h2', version: '1.45.0', action: 'apply', result: 'success', detail: '', at: '2026-12-16T10:00:00Z' },
     ]
     archive = [
-      { id: 'a1', version: '1.28.0', size: 1024 * 1024, uploadedAt: '2026-10-08T09:00:00Z' },
-      { id: 'a2', version: '1.27.1', size: 2 * 1024 * 1024, uploadedAt: '2026-10-07T09:00:00Z' },
-      // 已上传但从未应用（历史里没有）：合并后也必须有一行，否则这个包无处可删
-      { id: 'a3', version: '1.29.0', size: 3 * 1024 * 1024, uploadedAt: '2026-10-09T09:00:00Z' },
+      { id: 'a1', version: '1.45.1', size: 1024 * 1024, uploadedAt: '2026-12-17T09:00:00Z' },
+      { id: 'a2', version: '1.45.0', size: 2 * 1024 * 1024, uploadedAt: '2026-12-16T09:00:00Z' },
     ]
-    http.get.mockImplementation(async (path) => {
-      if (path === '/api/v1/version') return { server: '1.27.1', buildTime: '' }
-      if (path === '/api/v1/system/upgrade/current') return { current: null }
-      if (path === '/api/v1/system/upgrade/history') return { history }
-      if (path === '/api/v1/system/upgrade/archive') return { versions: archive }
-      if (path === '/api/v1/system/geoip') return { source: 'builtin' }
-      throw new Error(`未知路径: ${path}`)
-    })
-  })
-
-  afterEach(() => {
-    if (wrapper) wrapper.unmount()
-    wrapper = undefined
-  })
-
-  it('每行都带该版本的升级包状态；包已删除的历史行不能再切换', async () => {
-    wrapper = mountView()
-    await flushPromises()
-
-    expect(rowFor('1.28.0').text()).toContain('已保留')
-    expect(rowFor('1.26.0').text()).toContain('已删除')
-    expect(buttonOf(rowFor('1.26.0'), '回退到此版本').attributes('disabled')).toBeDefined()
-    expect(buttonOf(rowFor('1.26.0'), '删除').attributes('disabled')).toBeDefined()
-    expect(buttonOf(rowFor('1.28.0'), '回退到此版本').attributes('disabled')).toBeUndefined()
-  })
-
-  it('已上传未应用的升级包也有独立一行，可切换可删除', async () => {
-    wrapper = mountView()
-    await flushPromises()
-
-    const row = rowFor('1.29.0')
-    expect(row).toBeTruthy()
-    expect(row.text()).toContain('上传')
-    expect(row.text()).toContain('待应用')
-    expect(buttonOf(row, '回退到此版本').attributes('disabled')).toBeUndefined()
-    expect(buttonOf(row, '删除').attributes('disabled')).toBeUndefined()
-  })
-
-  it('当前运行版本：版本号在前、「当前运行」标记在后，且不能切换、不能删除', async () => {
-    wrapper = mountView()
-    await flushPromises()
-
-    const row = rowFor('1.27.1')
-    const cells = [...row.find('.ver-cell').element.children]
-    // 版本号放前面：此前标记在前 + 列宽不足，长版本号会被标记挤到看不见
-    expect(cells[0].textContent).toContain('v1.27.1')
-    expect(cells[1].textContent).toContain('当前运行')
-
-    expect(buttonOf(row, '回退到此版本').attributes('disabled')).toBeDefined()
-    const del = buttonOf(row, '删除')
-    expect(del.attributes('disabled')).toBeDefined()
-    await del.trigger('click')
-    await flushPromises()
-    expect(http.post).not.toHaveBeenCalled()
-  })
-
-  it('删除升级包后该行的包状态变为已删除，操作随之禁用', async () => {
     http.post.mockImplementation(async (path, body) => {
-      if (path === '/api/v1/system/upgrade/archive/delete' && body.version === '1.28.0') {
-        archive = archive.filter((p) => p.version !== '1.28.0')
+      if (path === '/api/v1/system/upgrade/archive/delete' && body.version === '1.45.0') {
+        archive = archive.filter((p) => p.version !== '1.45.0')
         return { versions: archive }
       }
       throw new Error('未知请求: ' + path)
@@ -212,21 +138,16 @@ describe('UpgradeView 升级历史与升级包（合并为一张表）', () => {
     wrapper = mountView()
     await flushPromises()
 
-    await buttonOf(rowFor('1.28.0'), '删除').trigger('click')
-    await flushPromises()
+    const rows = wrapper.findAll('.el-table__row')
+    expect(rows.length).toBe(2)
+    expect(wrapper.text()).toContain('已保留')
+    expect(wrapper.text()).not.toContain('回退到此版本')
 
-    expect(http.post).toHaveBeenCalledWith('/api/v1/system/upgrade/archive/delete', { version: '1.28.0' })
-    const row = rowFor('1.28.0')
+    const row = rows.find((r) => r.text().includes('v1.45.0'))
+    const del = row.findAll('button').find((b) => b.text().includes('删除'))
+    await del.trigger('click')
+    await flushPromises()
+    expect(http.post).toHaveBeenCalledWith('/api/v1/system/upgrade/archive/delete', { version: '1.45.0' })
     expect(row.text()).toContain('已删除')
-    expect(buttonOf(row, '回退到此版本').attributes('disabled')).toBeDefined()
-    expect(buttonOf(row, '删除').attributes('disabled')).toBeDefined()
-  })
-
-  it('回退动作显示为「回退」而不是原始动作串', async () => {
-    wrapper = mountView()
-    await flushPromises()
-
-    expect(rowFor('1.26.0').text()).toContain('回退')
-    expect(rowFor('1.26.0').text()).not.toContain('rollback_to')
   })
 })
