@@ -96,6 +96,20 @@ describe('DialTestView 拨测页（批次 14）', () => {
     expect(dbRow).toContain('异常')
   })
 
+  it('最近结果表的延迟列宽足够容纳带排序箭头的表头', async () => {
+    wrapper = mountView()
+    await settle()
+
+    const tables = wrapper.findAll('.el-table')
+    const resultTable = tables[1]
+    expect(resultTable).toBeTruthy()
+    const latCol = resultTable.findAllComponents({ name: 'ElTableColumn' })
+      .find((c) => c.props('label') === '延迟(ms)')
+    expect(latCol).toBeTruthy()
+    // 列宽需同时容纳「延迟(ms)」文字、单元格内边距与 sortable 的上下箭头
+    expect(Number(latCol.props('width'))).toBeGreaterThanOrEqual(116)
+  })
+
   it('启用开关失败时回滚并提示', async () => {
     const errSpy = vi.spyOn(ElMessage, 'error').mockImplementation(() => {})
     http.put.mockRejectedValue(new Error('保存失败'))

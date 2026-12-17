@@ -105,7 +105,7 @@
             <span v-else class="muted">-</span>
           </template>
         </el-table-column>
-        <el-table-column prop="latency" label="延迟(ms)" width="100" sortable class-name="num-cell" />
+        <el-table-column prop="latency" label="延迟(ms)" width="124" sortable class-name="num-cell" />
         <!-- 延迟趋势：一眼看出是抖动还是持续劣化 -->
         <el-table-column label="延迟趋势" width="150">
           <template #default="{ row }">
