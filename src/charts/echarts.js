@@ -145,6 +145,10 @@ export function sparkOption(color, unit) {
     grid: { left: 1, right: 1, top: 3, bottom: 3 },
     tooltip: {
       trigger: 'axis',
+      // 迷你图高度只有 28px 且嵌在表格单元格（overflow 裁剪）里，提示框默认挂在图表容器内会被裁掉；
+      // 挂到 body 并限制在视口内，鼠标悬停时才能看到数值。
+      appendTo: 'body',
+      confine: true,
       backgroundColor: 'rgba(11,17,32,0.9)',
       borderColor: color,
       textStyle: { color: '#e5edf7', fontSize: 11 },

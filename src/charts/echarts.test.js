@@ -1,5 +1,13 @@
 import { describe, it, expect } from 'vitest'
-import { echarts, areaOption, areaMultiOption, monitorOption, rateFull } from './echarts'
+import { echarts, areaOption, areaMultiOption, monitorOption, rateFull, sparkOption } from './echarts'
+
+describe('迷你趋势图（Sparkline）提示框', () => {
+  it('提示框挂到 body 且限制在视口内，避免被 28px 表格单元格裁剪', () => {
+    const opt = sparkOption('#22d3ee', 'ms')
+    expect(opt.tooltip.appendTo).toBe('body')
+    expect(opt.tooltip.confine).toBe(true)
+  })
+})
 
 describe('实时趋势图提示框数值格式化', () => {
   it('速率类（磁盘/网络 IO）按 KB/s 展示两位小数，不暴露浮点误差', () => {
