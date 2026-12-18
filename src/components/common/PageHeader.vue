@@ -14,7 +14,7 @@
     <div v-if="resolvedGuide" class="page-guide" role="note">
       <div class="pg-head">
         <span class="pg-badge">说明</span>
-        <span class="pg-title">{{ resolvedGuide.title }}</span>
+        <span v-if="showGuideTitle" class="pg-title">{{ resolvedGuide.title }}</span>
         <span class="pg-summary">{{ resolvedGuide.summary }}</span>
       </div>
       <ul v-if="resolvedGuide.points && resolvedGuide.points.length" class="pg-points">
@@ -45,6 +45,12 @@ const resolvedGuide = computed(() => {
   const gp = inst && inst.appContext && inst.appContext.config.globalProperties
   const route = gp && gp.$route
   return guideForRoute(route && route.name)
+})
+
+// 说明框标题与页头标题一致时不再重复显示（绝大多数页面说明标题就是页面名）。
+const showGuideTitle = computed(() => {
+  const g = resolvedGuide.value
+  return !!(g && g.title && g.title !== props.title)
 })
 </script>
 

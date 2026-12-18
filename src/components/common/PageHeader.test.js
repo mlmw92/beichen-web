@@ -84,6 +84,15 @@ describe('PageHeader 说明框', () => {
     expect(w.find('.ph-title').text()).toBe('集中日志')
   })
 
+  it('说明框标题与页头标题相同时不重复显示标题', () => {
+    const w = mount(PageHeader, {
+      props: { title: '系统概览', desc: '主机、中间件与告警的实时健康总览' },
+      global: { plugins: [routePlugin('overview')] },
+    })
+    expect(w.find('.ph-title').text()).toBe('系统概览')
+    expect(w.find('.page-guide .pg-title').exists()).toBe(false)
+  })
+
   it('路由没有配置说明时不渲染说明框，也不报错', () => {
     const w = mount(PageHeader, {
       props: { title: '未知页' },
