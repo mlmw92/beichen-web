@@ -48,6 +48,57 @@ describe('AiRobot 全局机器人', () => {
     expect(http.aiAnalysis).toHaveBeenCalledTimes(2)
   })
 
+  it('分析气泡展示健康概览，点击「查看完整分析」打开设计版弹窗', async () => {
+    http.aiAnalysis.mockResolvedValue({
+      enabled: true,
+      ready: true,
+      summary: '当前系统整体状态异常。',
+      model: 'test-model',
+      stats: {
+        hosts: { total: 4, online: 2, offline: 2, offlineHosts: ['bytevirt-1'] },
+        alerts: { total: 95, critical: 10, warning: 85, info: 0, top: [] },
+        dial: { total: 5, down: 0, downNames: [] },
+      },
+    })
+    const w = mountRobot()
+    await flushPromises()
+
+    const bubble = w.find('.ai-robot-bubble')
+    expect(bubble.text()).toContain('系统整体状态异常')
+    expect(bubble.text()).toContain('95')
+    expect(w.find('.ai-analysis-modal').exists()).toBe(false)
+
+    await bubble.find('.ai-bubble-open').trigger('click')
+    const modal = w.find('.ai-analysis-modal')
+    expect(modal.exists()).toBe(true)
+    expect(modal.text()).toContain('主机状态')
+    expect(modal.text()).toContain('告警分布')
+    expect(modal.text()).toContain('拨测状态')
+    expect(modal.text()).toContain('优先处理建议')
+
+    await modal.find('.ai-modal-close').trigger('click')
+    expect(w.find('.ai-analysis-modal').exists()).toBe(false)
+  })
+
+  it('弹窗内点击「继续追问」切到问答面板', async () => {
+    http.aiAnalysis.mockResolvedValue({
+      enabled: true,
+      ready: true,
+      summary: '当前系统整体状态异常。',
+      stats: {
+        hosts: { total: 4, online: 2, offline: 2, offlineHosts: [] },
+        alerts: { total: 95, critical: 10, warning: 85, info: 0, top: [] },
+        dial: { total: 5, down: 0, downNames: [] },
+      },
+    })
+    const w = mountRobot()
+    await flushPromises()
+    await w.find('.ai-bubble-open').trigger('click')
+    await w.find('.ai-ask-btn').trigger('click')
+    expect(w.find('.ai-analysis-modal').exists()).toBe(false)
+    expect(w.find('.ai-chat-panel').exists()).toBe(true)
+  })
+
   it('AI 未启用时气泡展示配置提示，不显示空白', async () => {
     http.aiAnalysis.mockResolvedValue({
       enabled: false,

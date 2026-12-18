@@ -1,9 +1,9 @@
 <template>
   <!-- 根节点阻止内部点击冒泡到 document，确保只有点击组件外部才收起弹窗 -->
   <div ref="rootEl" class="ai-robot" @click.stop>
-    <!-- 头顶分析气泡：展示当前监控态势的 AI 摘要 -->
+    <!-- 头顶分析气泡：健康概览预览，点击打开完整分析弹窗 -->
     <transition name="ai-pop">
-      <div v-if="bubbleVisible && !panelOpen" class="ai-robot-bubble" role="status">
+      <div v-if="bubbleVisible && !panelOpen && !analysisOpen" class="ai-robot-bubble" role="status">
         <div class="ai-bubble-head">
           <span class="ai-bubble-title">
             <span class="ai-bubble-dot"></span>
@@ -34,11 +34,40 @@
         <div class="ai-bubble-body">
           <span v-if="analysisLoading" class="ai-bubble-loading">正在分析当前监控态势…</span>
           <span v-else-if="analysisError" class="ai-bubble-error">{{ analysisError }}</span>
+          <template v-else-if="verdict && stats">
+            <div class="ai-bubble-verdict" :class="'is-' + verdict.level">
+              <span class="ai-bubble-state">{{ verdict.title }}</span>
+              <span class="ai-bubble-score"><b>{{ verdict.score }}</b>/100</span>
+            </div>
+            <p class="ai-bubble-summary">{{ verdict.summary }}</p>
+            <div class="ai-bubble-chips">
+              <span class="ai-chip">主机 {{ stats.hosts.online }}/{{ stats.hosts.total }}</span>
+              <span class="ai-chip">告警 {{ stats.alerts.total }}</span>
+              <span class="ai-chip" :class="{ 'is-bad': stats.dial.down > 0 }">
+                拨测 {{ stats.dial.down > 0 ? `异常 ${stats.dial.down}` : '正常' }}
+              </span>
+            </div>
+          </template>
           <div v-else class="ai-bubble-text" v-html="renderMarkdown(bubbleText)"></div>
         </div>
-        <button class="ai-bubble-ask" type="button" @click="openPanel">点我问运维问题</button>
+        <div class="ai-bubble-btns">
+          <button class="ai-bubble-ask ai-bubble-open" type="button" @click="openAnalysis">查看完整分析</button>
+          <button class="ai-bubble-ask" type="button" @click="openPanel">点我问运维问题</button>
+        </div>
       </div>
     </transition>
+
+    <!-- 完整分析弹窗（参考设计稿：结论横幅 + 指标卡 + 优先建议 + 折叠原文） -->
+    <AiAnalysisModal
+      v-if="analysisOpen"
+      :analysis="analysis"
+      :loading="analysisLoading"
+      :error="analysisError"
+      @close="analysisOpen = false"
+      @refresh="loadAnalysis"
+      @ask="openPanel"
+      @navigate="navigateTo"
+    />
 
     <!-- 问答面板 -->
     <transition name="ai-pop">
@@ -49,6 +78,7 @@
             <span v-if="modelLabel" class="ai-chat-sub">{{ modelLabel }}</span>
           </div>
           <div class="ai-chat-head-actions">
+            <button class="ai-chat-analysis" type="button" title="查看 AI 分析报告" @click="openAnalysis">分析</button>
             <button class="ai-chat-clear" type="button" title="清空对话" @click="clearChat">清空</button>
             <button class="ai-chat-close" type="button" title="关闭" aria-label="关闭对话" @click="panelOpen = false">
               ×
@@ -127,9 +157,11 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import http from '../../api/http'
 import { renderMarkdown } from '../../utils/markdown'
+import AiAnalysisModal from './AiAnalysisModal.vue'
+import { healthSummary, normalizeStats } from './analysisModel'
 
 // 快捷问题：覆盖最常见的值班排查入口，点击后直接发送
 const quickQuestions = [
@@ -144,11 +176,13 @@ const analysisLoading = ref(false)
 const analysisError = ref('')
 const bubbleVisible = ref(true)
 const panelOpen = ref(false)
+const analysisOpen = ref(false)
 const messages = ref([])
 const question = ref('')
 const sending = ref(false)
 const msgBox = ref(null)
 const rootEl = ref(null)
+const inst = getCurrentInstance()
 
 const bubbleText = computed(() => {
   const a = analysis.value
@@ -160,6 +194,15 @@ const bubbleText = computed(() => {
 })
 
 const modelLabel = computed(() => (analysis.value && analysis.value.model ? `模型 ${analysis.value.model}` : ''))
+
+// 归一化后的态势统计与健康概览；旧接口未返回 stats 时返回 null，气泡回退为文字摘要。
+const stats = computed(() => {
+  const s = analysis.value && analysis.value.stats
+  if (!s || !s.hosts || !s.alerts || !s.dial) return null
+  return normalizeStats(s)
+})
+
+const verdict = computed(() => (stats.value ? healthSummary(stats.value) : null))
 
 // 加载当前监控态势分析；失败时在气泡内给出可重试的错误
 async function loadAnalysis() {
@@ -175,14 +218,31 @@ async function loadAnalysis() {
   }
 }
 
+function openAnalysis() {
+  panelOpen.value = false
+  bubbleVisible.value = true
+  analysisOpen.value = true
+}
+
 function openPanel() {
+  analysisOpen.value = false
   panelOpen.value = true
   scrollToBottom()
+}
+
+// 弹窗内点击建议按钮：关闭弹窗并跳转到对应页面（组件单测无路由时安全忽略）。
+function navigateTo(path) {
+  analysisOpen.value = false
+  bubbleVisible.value = false
+  const gp = inst && inst.appContext && inst.appContext.config.globalProperties
+  const router = gp && gp.$router
+  if (router && path) router.push(path)
 }
 
 function togglePanel() {
   panelOpen.value = !panelOpen.value
   if (panelOpen.value) {
+    analysisOpen.value = false
     scrollToBottom()
   }
 }
@@ -270,11 +330,15 @@ onBeforeUnmount(() => {
   max-height: min(440px, calc(100vh - 140px));
   overflow-y: auto;
   padding: 14px 16px;
-  border: 1px solid var(--bd, #2a3342);
+  /* 浮层需要与页面卡片拉开层次：用最高一级表面色 + 主题强调色顶部渐变，
+     避免与背景卡片同色导致边界和文字对比度不足。 */
+  border: 1px solid var(--bd-hi, rgba(148, 178, 224, 0.34));
   border-radius: var(--r-lg, 14px);
-  background: var(--s1, #151b26);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
-  color: var(--t1, #e6edf5);
+  background:
+    linear-gradient(180deg, var(--accent-dim, rgba(74, 157, 240, 0.12)), transparent 46%),
+    var(--s3, #18243c);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  color: var(--t1, #e8eefb);
 }
 
 .ai-bubble-head {
@@ -309,6 +373,7 @@ onBeforeUnmount(() => {
 
 .ai-bubble-refresh,
 .ai-bubble-close,
+.ai-chat-analysis,
 .ai-chat-close,
 .ai-chat-clear {
   border: none;
@@ -323,6 +388,7 @@ onBeforeUnmount(() => {
 
 .ai-bubble-refresh:hover,
 .ai-bubble-close:hover,
+.ai-chat-analysis:hover,
 .ai-chat-close:hover,
 .ai-chat-clear:hover {
   color: var(--t1, #e6edf5);
@@ -333,6 +399,75 @@ onBeforeUnmount(() => {
   font-size: 14px;
   line-height: 1.75;
   word-break: break-word;
+}
+
+/* 气泡预览：健康概览 + 三项计数，详细图表在完整分析弹窗中 */
+.ai-bubble-verdict {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+.ai-bubble-state {
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--t1, #e8eefb);
+}
+.ai-bubble-score {
+  flex: none;
+  font-size: 11px;
+  color: var(--t3, #6f83a6);
+  font-variant-numeric: tabular-nums;
+}
+.ai-bubble-score b {
+  font-size: 20px;
+  font-weight: 750;
+  color: var(--danger, #ff5d6c);
+}
+.ai-bubble-verdict.is-warn .ai-bubble-score b {
+  color: var(--warn, #ffb454);
+}
+.ai-bubble-verdict.is-ok .ai-bubble-score b {
+  color: var(--ok, #22c55e);
+}
+.ai-bubble-summary {
+  margin: 0 0 8px;
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--t2, #9baed0);
+}
+.ai-bubble-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ai-chip {
+  padding: 3px 8px;
+  border: 1px solid var(--bd-strong, rgba(148, 178, 224, 0.2));
+  border-radius: 6px;
+  background: var(--fill-1, rgba(148, 178, 224, 0.04));
+  color: var(--t2, #9baed0);
+  font-size: 11px;
+  line-height: 1.5;
+}
+.ai-chip.is-bad {
+  border-color: var(--danger-bd, rgba(255, 93, 108, 0.34));
+  color: var(--danger, #ff5d6c);
+}
+.ai-bubble-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.ai-bubble-btns .ai-bubble-ask {
+  margin-top: 0;
+}
+.ai-bubble-open {
+  border-color: var(--accent, #4a9df0);
+  background: var(--accent-dim, rgba(74, 157, 240, 0.12));
+  font-weight: 600;
 }
 
 /* 模型输出经 renderMarkdown 转义后渲染，这里只负责排版 */
@@ -422,11 +557,13 @@ onBeforeUnmount(() => {
   min-height: 320px;
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--bd, #2a3342);
+  border: 1px solid var(--bd-hi, rgba(148, 178, 224, 0.34));
   border-radius: var(--r-lg, 14px);
-  background: var(--s1, #151b26);
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.4);
-  color: var(--t1, #e6edf5);
+  background:
+    linear-gradient(180deg, var(--accent-dim, rgba(74, 157, 240, 0.12)), transparent 32%),
+    var(--s3, #18243c);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  color: var(--t1, #e8eefb);
   overflow: hidden;
 }
 
