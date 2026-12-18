@@ -267,3 +267,27 @@ describe('AssetListView 变更历史与审计的关联', () => {
     expect(w.findAll('button').some((b) => b.text().includes('查看对应审计'))).toBe(false)
   })
 })
+
+// 概览卡片点击筛选：卡片是页面最显眼的下钻入口，点了必须真改查询条件并给出选中态。
+describe('AssetListView 概览卡片下钻', () => {
+  it('点「失联」卡片按 status=missing 重新查询，并高亮该卡片', async () => {
+    routeQuery = {}
+    const w = mountView()
+    await flushPromises()
+
+    const btn = w.findAll('button.kpi-click').find((b) => b.text().includes('失联'))
+    expect(btn).toBeTruthy()
+    // 初始未筛选时「资产总数」为当前态
+    expect(w.findAll('button.kpi-click')[0].classes()).toContain('is-active')
+
+    await btn.trigger('click')
+    await flushPromises()
+
+    expect(listAssets).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'missing' }))
+    expect(getAssetSummary).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'missing' }))
+    expect(btn.classes()).toContain('is-active')
+    expect(w.findAll('button.kpi-click')[0].classes()).not.toContain('is-active')
+    // 筛选条 chips 回显当前下钻条件
+    expect(w.text()).toContain('状态：失联')
+  })
+})

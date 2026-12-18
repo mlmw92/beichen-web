@@ -92,13 +92,6 @@
       @remove="$emit('remove-chip', $event)"
       @clear="$emit('reset')"
     />
-
-    <!-- 把"数字里为什么没有容器"说清楚：否则用户看到集群里明明有几十个 Pod、
-         顶部却只显示 12 个资产，只会怀疑数字算错。 -->
-    <p class="muted">
-      容器与工作负载不计入上方数字：它们是滚动更新、扩缩容产生的短命对象，
-      计入后「失联」会被替换掉的旧 Pod 填满、失去意义。把「类型」选成容器（Pod）或工作负载即可查看。
-    </p>
   </div>
 </template>
 
@@ -164,10 +157,7 @@ const chips = computed(() => {
   flex-basis: 100%;
 }
 .filter-chips-row {
-  margin-bottom: var(--desc-base);
-}
-/* 说明段：筛选条与下方工具栏之间的过渡说明 */
-p.muted {
-  margin-bottom: var(--desc-base);
+  margin-top: 10px;
+  margin-bottom: 0;
 }
 </style>

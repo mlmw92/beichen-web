@@ -12,15 +12,18 @@
           <div><div class="obj-kpi-label">磁盘</div><div class="obj-kpi-value" :class="rateClass(rt.disk)">{{ num(rt.disk) }}<small>%</small></div></div>
           <div><div class="obj-kpi-label">负载</div><div class="obj-kpi-value">{{ rt.load1 ?? '-' }}</div></div>
         </div>
-        <el-switch
-          v-model="autoRefresh"
-          size="small"
-          inline-prompt
-          active-text="自动"
-          inactive-text="暂停"
-          class="auto-refresh-switch"
-          :title="autoRefresh ? '实时刷新已开启（WebSocket 实时指标 + 15s 主机 / 30s 告警轮询）' : '已暂停实时刷新与轮询；重新开启会自动重连'"
-        />
+        <!-- 自动刷新开关：原来的「自动 / 暂停」太短，看不出控制的是什么。
+             这里直接给出可见文案「自动刷新中 / 已暂停刷新」，悬停再补充具体刷新内容。 -->
+        <label
+          class="auto-refresh"
+          :class="{ paused: !autoRefresh }"
+          :title="autoRefresh
+            ? '自动刷新已开启：实时接收 WebSocket 指标，并每 15s 刷新主机信息、每 30s 刷新告警'
+            : '已暂停自动刷新与轮询，当前显示的是暂停前的数据；重新开启会自动重连并恢复刷新'"
+        >
+          <span class="auto-refresh-label">{{ autoRefresh ? '自动刷新中' : '已暂停刷新' }}</span>
+          <el-switch v-model="autoRefresh" size="small" class="auto-refresh-switch" />
+        </label>
         <el-select
           v-model="selected"
           filterable
@@ -1570,7 +1573,23 @@ onUnmounted(() => {
 .metric-skel .rt-skel-cell { align-items: stretch; justify-content: flex-start; padding: 14px 16px; }
 .metric-skel .rt-skel-chart { flex: 1; min-height: 90px; margin-top: 10px; border-radius: var(--r-sm); }
 
-/* 页头「实时刷新」开关 */
+/* 页头「自动刷新」开关：文案 + 开关整体可点，避免只剩一个看不出含义的小圆点 */
+.auto-refresh {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  cursor: pointer;
+  user-select: none;
+}
+.auto-refresh-label {
+  font-size: var(--fs-xs);
+  color: var(--t2);
+  white-space: nowrap;
+}
+.auto-refresh.paused .auto-refresh-label {
+  color: var(--t3);
+}
 .auto-refresh-switch { flex: 0 0 auto; }
 
 /* IO */

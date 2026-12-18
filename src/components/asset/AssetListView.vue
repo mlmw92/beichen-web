@@ -3,11 +3,32 @@
     <PageHeader
       title="资产台账"
       desc="主机、中间件实例与 K8s 容器/工作负载由 Agent 每轮上报自动发现；人工值不覆盖采集值，两者差异在详情里逐字段可见"
-    />
+    >
+      <template #actions>
+        <span v-if="!canWrite" class="muted readonly-hint">
+          当前账号只读：缺 assets:write 权限，可在「权限模型 → 资产」中授予
+        </span>
+        <!-- 导出走独立权限点：一次把整份台账落盘。导的是当前筛选命中的全部资产，不是这一页。 -->
+        <el-button
+          v-if="canExport"
+          :loading="exporting"
+          title="导出当前筛选命中的全部资产（服务端导出，不受分页限制）；属高风险操作，需二次确认"
+          @click="doExport"
+        >导出清单 CSV</el-button>
+        <!-- 权限点不再做成按钮旁的小徽标：需要时用悬停提示说明。 -->
+        <el-button
+          v-if="canWrite"
+          type="primary"
+          title="需要 assets:write 权限；属高风险操作，提交前会二次确认"
+          @click="openCreate"
+        >新建资产</el-button>
+      </template>
+    </PageHeader>
 
-    <!-- 健康度：与其它监控页统一的 KpiCard 卡片行；数字与列表同一套条件，点卡片即下钻 -->
+    <!-- 健康度：与其它监控页统一的 KpiCard 卡片行；数字与列表同一套条件，点卡片即筛选 -->
     <AssetKpiRow
       :summary="summary"
+      :active="activeCard"
       @drill-all="drillAll"
       @drill-status="drillStatus"
       @drill-no-owner="drillNoOwner"
@@ -15,7 +36,16 @@
       @drill-ignored="drillIgnored"
     />
 
-    <div class="panel">
+    <div class="panel list-panel">
+      <!-- 列表头：把「正在看什么、有多少条」放在筛选与表格之间，页面层级更清楚 -->
+      <div class="list-head">
+        <div class="list-head-text">
+          <span class="list-title">资产清单</span>
+          <span class="list-count">共 {{ total }} 条<span v-if="selection.length"> · 已选 {{ selection.length }} 条</span></span>
+        </div>
+        <span class="list-tip muted">点击上方卡片可按失联 / 无责任人 / 冲突 / 已忽略快速筛选</span>
+      </div>
+
       <!-- 筛选：默认只留类型/状态/关键词，其余收进「更多筛选」；生效条件（含下钻）汇总成可撤销的 chips -->
       <AssetFilterPanel
         v-model:show-ignored="showIgnored"
@@ -27,30 +57,6 @@
         @reset="resetFilter"
         @remove-chip="removeChip"
       />
-
-      <div class="action-bar">
-        <!-- 权限点不再做成按钮旁的小徽标：那是原型给开发看的标注，放在线上是噪声。
-             需要时用悬停提示说明；真正缺权限的人看到的是下面那句只读提示。 -->
-        <el-button
-          v-if="canWrite"
-          type="primary"
-          title="需要 assets:write 权限；属高风险操作，提交前会二次确认"
-          @click="openCreate"
-        >新建资产</el-button>
-        <span v-else class="muted">
-          当前账号只读：缺 assets:write 权限，可在「权限模型 → 资产」中授予
-        </span>
-        <!-- 导出走独立权限点：一次把整份台账落盘。导的是**当前筛选命中的全部资产**，不是这一页。 -->
-        <el-button
-          v-if="canExport"
-          :loading="exporting"
-          title="导出当前筛选命中的全部资产（服务端导出，不受分页限制）；属高风险操作，需二次确认"
-          @click="doExport"
-        >导出清单 CSV</el-button>
-        <span class="muted action-note">
-          范围外资产按「不存在」返回，不做 403 区分；状态与来源由既有数据推导，不单独落库
-        </span>
-      </div>
 
       <el-alert v-if="loadError" type="error" :closable="false" show-icon :title="loadError" class="alert-gap" />
 
@@ -241,6 +247,18 @@ const summary = ref({ total: 0, missing: 0, noOwner: 0, conflict: 0, changes: 0,
 const filter = ref({ type: '', status: '', source: '', node: '', keyword: '', label: '', ignored: '' })
 // 摘要下钻的三个条件（无责任人 / 有冲突 / 已忽略）：不在下拉里，单独记状态以便显示与撤销
 const drill = ref({ ownerMissing: false, conflict: false, ignored: false })
+
+// 当前高亮哪张概览卡片：与列表筛选条件对应，让用户一眼看出列表正被哪张卡片筛着。
+// 组合筛选（如关键词 + 类型）不命中任何单卡时返回空串，避免误导。
+const activeCard = computed(() => {
+  if (drill.value.ownerMissing) return 'noOwner'
+  if (drill.value.conflict) return 'conflict'
+  if (drill.value.ignored) return 'ignored'
+  const f = filter.value
+  if (f.status === 'missing') return 'missing'
+  const hasFilter = !!(f.type || f.status || f.source || f.node || f.keyword || f.label || f.ignored)
+  return hasFilter ? '' : 'all'
+})
 
 const selection = ref([])
 const tableRef = ref(null)
@@ -1095,16 +1113,37 @@ onMounted(async () => {
 
 <style scoped>
 /* 页头统一走 PageHeader；内容边距交给 MainLayout 的 .content，各页不再自带缩进 */
-.action-bar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-  margin-bottom: 12px;
+.readonly-hint {
+  font-size: var(--fs-xs);
 }
-.action-note {
-  margin-left: auto;
-  text-align: right;
+/* 列表头：标题 + 当前条数，与筛选、表格之间留出清晰层级 */
+.list-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-bottom: 12px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--bd);
+}
+.list-head-text {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+.list-title {
+  font-size: var(--fs-base);
+  font-weight: 600;
+  color: var(--t1);
+}
+.list-count {
+  font-size: var(--fs-sm);
+  color: var(--t3);
+}
+.list-tip {
+  font-size: var(--fs-xs);
 }
 .alert-gap {
   margin-bottom: 12px;

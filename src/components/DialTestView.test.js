@@ -96,6 +96,21 @@ describe('DialTestView 拨测页（批次 14）', () => {
     expect(dbRow).toContain('异常')
   })
 
+  // 两张表展示的是同一批任务的「类型」，展示方式必须一致（都用 el-tag），
+  // 否则上面是标签、下面是纯文本，用户会误以为两处字段口径不同。
+  it('最近结果表的类型列与任务表一致，使用 el-tag 展示', async () => {
+    wrapper = mountView()
+    await settle()
+
+    const resultTable = wrapper.findAll('.el-table')[1]
+    expect(resultTable).toBeTruthy()
+    const rows = resultTable.findAll('.el-table__row')
+    expect(rows.length).toBeGreaterThan(0)
+    for (const row of rows) {
+      expect(row.find('.el-tag').exists()).toBe(true)
+    }
+  })
+
   it('最近结果表的延迟列宽足够容纳带排序箭头的表头', async () => {
     wrapper = mountView()
     await settle()

@@ -92,7 +92,9 @@
     <SectionCard v-if="!loadError && results.length > 0" title="最近拨测结果" dense>
       <el-table :data="pagedResults" style="width: 100%">
         <el-table-column prop="name" label="任务名" min-width="120" />
-        <el-table-column prop="type" label="类型" width="80" />
+        <el-table-column prop="type" label="类型" width="80">
+          <template #default="{ row }"><el-tag size="small">{{ row.type }}</el-tag></template>
+        </el-table-column>
         <el-table-column prop="target" label="目标" min-width="150" show-overflow-tooltip />
         <el-table-column label="状态" width="90">
           <template #default="{ row }">

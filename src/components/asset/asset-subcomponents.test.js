@@ -90,6 +90,18 @@ describe('AssetKpiRow', () => {
     await btns[4].trigger('click')
     expect(w.emitted('drill-ignored')).toHaveLength(1)
   })
+
+  // 点击卡片后列表已筛选，但卡片本身没有选中态，用户会怀疑"点了到底生效没有"。
+  it('active 指定的卡片高亮并带 aria-pressed，其余卡片不高亮', () => {
+    const w = track(mount(AssetKpiRow, {
+      props: { summary: SUMMARY, active: 'missing' }, global: globalOpts,
+    }))
+    const btns = w.findAll('button.kpi-click')
+    expect(btns[1].classes()).toContain('is-active')
+    expect(btns[1].attributes('aria-pressed')).toBe('true')
+    expect(btns[0].classes()).not.toContain('is-active')
+    expect(btns[0].attributes('aria-pressed')).toBe('false')
+  })
 })
 
 describe('AssetFilterPanel', () => {

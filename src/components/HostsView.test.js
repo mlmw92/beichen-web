@@ -132,6 +132,34 @@ describe('HostsView 页签口径隔离', () => {
     expect(wrapper.text()).not.toContain('台')
   })
 
+  // 异常口径必须与顶部「异常 (n)」计数一致：在线且 CPU/内存/磁盘 >= 70%。
+  // 离线节点 nodeSeverity 恒为 100，此前筛选只判 severity 不判在线，导致计数 1、列表多出离线主机。
+  it('异常筛选只列出在线且指标异常的主机，与异常计数一致', async () => {
+    hostNodes = [
+      { ...hostNode, hostname: 'warn-01', ip: '10.0.0.2', status: 'online' },
+      { ...hostNode, hostname: 'off-01', ip: '10.0.0.3', status: 'offline' },
+      { ...hostNode, hostname: 'off-02', ip: '10.0.0.4', status: 'offline' },
+    ]
+    http.get.mockImplementation(async (path) => {
+      if (path === '/api/v1/nodes') return { nodes: hostNodes }
+      if (path === '/api/v1/nodes/latest') return { metrics: { 'warn-01': { cpu: 85, mem: 20, disk: 30 } } }
+      if (path === '/api/v1/groups') return { groups: [{ id: 1, name: 'default' }] }
+      if (path === '/api/v1/version') return { server: '1.0.0' }
+      return {}
+    })
+    wrapper = mountView()
+    await flushPromises()
+
+    const tab = wrapper.findAll('.el-radio-button__inner').find((el) => el.text().includes('异常'))
+    expect(tab.text()).toContain('异常 (1)')
+    await tab.trigger('click')
+    await flushPromises()
+
+    const rows = wrapper.findAll('.el-table__row')
+    expect(rows.length).toBe(1)
+    expect(rows[0].text()).toContain('warn-01')
+  })
+
   it('版本列红点只按 agent 字段判断，不回退到 server 版本', async () => {
     http.get.mockImplementation(async (path) => {
       if (path === '/api/v1/nodes') return { nodes: hostNodes }

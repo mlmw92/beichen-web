@@ -6,27 +6,62 @@
 -->
 <template>
   <div class="kpi-row">
-    <button type="button" class="kpi-click" title="清空筛选，查看全部资产" @click="$emit('drill-all')">
-      <KpiCard :value="summary.total" label="资产总数" hint="点击下钻" tone="total">
+    <button
+      type="button"
+      class="kpi-click"
+      :class="{ 'is-active': active === 'all' }"
+      :aria-pressed="active === 'all'"
+      title="清空筛选，查看全部资产"
+      @click="$emit('drill-all')"
+    >
+      <KpiCard :value="summary.total" label="资产总数" hint="点击查看全部" tone="total">
         <template #icon><el-icon :size="20"><Files /></el-icon></template>
       </KpiCard>
     </button>
-    <button type="button" class="kpi-click" title="只看超过 30 分钟未上报的资产" @click="$emit('drill-status', 'missing')">
+    <button
+      type="button"
+      class="kpi-click"
+      :class="{ 'is-active': active === 'missing' }"
+      :aria-pressed="active === 'missing'"
+      title="点击只看超过 30 分钟未上报的资产"
+      @click="$emit('drill-status', 'missing')"
+    >
       <KpiCard :value="summary.missing" label="失联" hint="超 30 分钟未上报" :tone="summary.missing > 0 ? 'down' : 'total'">
         <template #icon><el-icon :size="20"><WarningFilled /></el-icon></template>
       </KpiCard>
     </button>
-    <button type="button" class="kpi-click" title="只看人工未指派责任人的资产" @click="$emit('drill-no-owner')">
+    <button
+      type="button"
+      class="kpi-click"
+      :class="{ 'is-active': active === 'noOwner' }"
+      :aria-pressed="active === 'noOwner'"
+      title="点击只看人工未指派责任人的资产"
+      @click="$emit('drill-no-owner')"
+    >
       <KpiCard :value="summary.noOwner" label="无责任人" hint="人工值未指派" tone="ops">
         <template #icon><el-icon :size="20"><UserFilled /></el-icon></template>
       </KpiCard>
     </button>
-    <button type="button" class="kpi-click" title="只看同一字段人工值与采集值并存的资产" @click="$emit('drill-conflict')">
+    <button
+      type="button"
+      class="kpi-click"
+      :class="{ 'is-active': active === 'conflict' }"
+      :aria-pressed="active === 'conflict'"
+      title="点击只看同一字段人工值与采集值并存的资产"
+      @click="$emit('drill-conflict')"
+    >
       <KpiCard :value="summary.conflict" label="人工 / 采集冲突" hint="同字段双值不一致" tone="mem">
         <template #icon><el-icon :size="20"><Switch /></el-icon></template>
       </KpiCard>
     </button>
-    <button type="button" class="kpi-click" title="只看已从台账隐藏（忽略）的资产；采集仍在继续，可逐个恢复" @click="$emit('drill-ignored')">
+    <button
+      type="button"
+      class="kpi-click"
+      :class="{ 'is-active': active === 'ignored' }"
+      :aria-pressed="active === 'ignored'"
+      title="点击只看已从台账隐藏（忽略）的资产；采集仍在继续，可逐个恢复"
+      @click="$emit('drill-ignored')"
+    >
       <KpiCard :value="summary.ignored" label="已忽略" hint="已从台账隐藏" tone="conn">
         <template #icon><el-icon :size="20"><Hide /></el-icon></template>
       </KpiCard>
@@ -46,6 +81,8 @@ import { Files, WarningFilled, UserFilled, Switch, Hide, DataLine } from '@eleme
 
 defineProps({
   summary: { type: Object, default: () => ({}) },
+  // 当前生效的卡片下钻态：all / missing / noOwner / conflict / ignored；空串表示组合筛选或无选中。
+  active: { type: String, default: '' },
 })
 defineEmits(['drill-all', 'drill-status', 'drill-no-owner', 'drill-conflict', 'drill-ignored'])
 </script>
@@ -79,6 +116,17 @@ defineEmits(['drill-all', 'drill-status', 'drill-no-owner', 'drill-conflict', 'd
 /* 卡片为子组件根节点：需要穿透一层才能撑满网格单元 */
 .kpi-click :deep(.kpi-card) {
   width: 100%;
+}
+.kpi-click:hover :deep(.kpi-card) {
+  border-color: var(--accent);
+}
+/* 当前筛选命中的卡片：描边高亮，让用户一眼知道列表正被哪张卡片筛着 */
+.kpi-click.is-active :deep(.kpi-card) {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent) inset, var(--sh-2);
+}
+.kpi-click.is-active :deep(.kpi-card)::before {
+  background: var(--accent);
 }
 /* 「近 7 天变更」不可下钻，保留卡片样式但不给手型 */
 .kpi-static {

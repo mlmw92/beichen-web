@@ -842,7 +842,9 @@ const filteredNodes = computed(() => {
   let arr = nodes.value.filter((n) => n.mode !== 'edge' && n.mode !== 'hub')
   if (statusFilter.value === 'online') arr = arr.filter((n) => n.status === 'online')
   else if (statusFilter.value === 'offline') arr = arr.filter((n) => n.status !== 'online')
-  else if (statusFilter.value === 'warning') arr = arr.filter((n) => nodeSeverity(n) >= 50)
+  // 异常与页头 warningCount 同口径：只看在线且指标达到告警阈值的主机。
+  // 离线节点 nodeSeverity 恒为 100，若不带在线条件会把离线主机也算进「异常」，导致计数与列表条数不一致。
+  else if (statusFilter.value === 'warning') arr = arr.filter((n) => n.status === 'online' && nodeSeverity(n) >= 50)
   if (groupFilter.value) arr = arr.filter((n) => (n.group || 'default') === groupFilter.value)
   // 深链的精确归属：只留那一台（关键词的模糊匹配留着，是为了让用户看见"筛的是谁"）
   if (pinnedNode.value) arr = arr.filter((n) => n.hostname === pinnedNode.value)
