@@ -1,7 +1,7 @@
 import { ref } from 'vue'
 import { INTELLIGENCE_ENABLED } from '../../config/features'
 
-const STORAGE_KEY = 'yingzhao-overview-layout'
+const STORAGE_KEY = 'beichen-overview-layout'
 
 // 首页区块默认配置（顺序即默认排列，span 为 12 栅格占比）
 // 智能运维区块依赖尚未实现的 /api/v1/analysis/*，开关关闭时不进入默认布局，

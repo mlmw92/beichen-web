@@ -18,7 +18,7 @@ describe('首页区块默认布局', () => {
 
   it('旧本地布局里的智能运维区块会被清理掉', () => {
     // 旧版把智能运维固定在第一位，且该能力后端尚未实现，加载时直接过滤
-    localStorage.setItem('yingzhao-overview-layout', JSON.stringify([
+    localStorage.setItem('beichen-overview-layout', JSON.stringify([
       { key: 'intelligence', span: 12, visible: true },
       { key: 'health', span: 4, visible: true },
       { key: 'kpi', span: 4, visible: true },

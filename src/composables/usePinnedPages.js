@@ -1,6 +1,6 @@
 import { ref } from 'vue'
 
-const KEY = 'yingzhao-pinned-pages'
+const KEY = 'beichen-pinned-pages'
 const MAX = 5
 
 function load() {

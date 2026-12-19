@@ -54,7 +54,7 @@ const router = useRouter()
 const auth = useAuth()
 const collapsed = ref(false)
 const alertCount = ref(0)
-const username = ref(localStorage.getItem('yingzhao_user') || 'admin')
+const username = ref(localStorage.getItem('beichen_user') || 'admin')
 const view = ref(null)
 const palette = ref(null)
 
@@ -96,7 +96,7 @@ function refresh() {
 
 function logout() {
   setToken('')
-  localStorage.removeItem('yingzhao_user')
+  localStorage.removeItem('beichen_user')
   auth.clear()
   ws && ws.close()
   router.replace('/login')
@@ -126,14 +126,14 @@ onMounted(() => {
   ws = connectWS('alerts', null, { onMessage: onAlertPushed })
   timer = setInterval(refreshAlertCount, 30000)
   document.addEventListener('visibilitychange', onVisibility)
-  window.addEventListener('yingzhao:refresh', onPaletteRefresh)
+  window.addEventListener('beichen:refresh', onPaletteRefresh)
 })
 onUnmounted(() => {
   ws && ws.close()
   timer && clearInterval(timer)
   if (alertDebounceTimer) clearTimeout(alertDebounceTimer)
   document.removeEventListener('visibilitychange', onVisibility)
-  window.removeEventListener('yingzhao:refresh', onPaletteRefresh)
+  window.removeEventListener('beichen:refresh', onPaletteRefresh)
 })
 </script>
 
