@@ -261,7 +261,7 @@ onMounted(() => {
   width: var(--sidebar-w);
   display: flex;
   flex-direction: column;
-  padding: 16px 12px;
+  padding: 0 12px 16px;
   border-radius: 0;
   border-right: 1px solid var(--bd);
   border-left: none;
@@ -277,14 +277,14 @@ onMounted(() => {
 .brand {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   /* 顶栏下边框落在 56px（--topbar-h），品牌区的下边框必须落在同一条线上，
-     否则壳层顶部两条同级分隔线会撕开一道断口。侧栏自身 padding-top 是 16px，
-     所以品牌区高度取 40px（16 + 40 = 56），而不是此前算错账的 52px（落到 68px）。 */
-  padding: 3px 6px;
-  height: 40px;
+     否则壳层顶部两条同级分隔线会撕开一道断口。侧栏自身 padding-top 为 0，
+     品牌区高度取 56px，给标题与副标题留出更舒适的呼吸空间。 */
+  padding: 0 10px;
+  height: 56px;
   border-bottom: 1px solid var(--bd);
-  margin-bottom: 14px;
+  margin-bottom: 16px;
 }
 .brand-logo {
   width: 34px;
@@ -300,15 +300,18 @@ onMounted(() => {
   overflow: hidden;
 }
 .brand-text h1 {
-  font-size: 17px;
+  font-size: 19px;
   font-weight: 700;
+  line-height: 1.3;
   letter-spacing: 0.03em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .brand-text p {
+  margin-top: 4px;
   font-size: 13px;
+  line-height: 1.4;
   color: var(--t2);
 }
 .nav {
@@ -323,24 +326,33 @@ onMounted(() => {
   overflow-y: auto;
   overflow-x: hidden;
 }
-.nav-item {
+/* 一级菜单（首页概览）与二级菜单共用同一套尺寸与高亮效果，避免点击后高亮高度/样式不一致 */
+.nav-item,
+.nav-subitem {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 36px;
+  height: 40px;
+  /* .nav 是定高 flex 列容器，一级菜单是直接子项；不禁止收缩时会被压到图标行高（18px），
+     导致点击后的高亮高度比二级菜单小。 */
+  flex-shrink: 0;
   padding: 0 10px;
+  box-sizing: border-box;
   color: var(--t2);
   font-size: var(--fs-base);
+  line-height: 1.2;
   border-radius: var(--r-sm);
   text-decoration: none;
   transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
-  position: relative;
 }
-.nav-item:hover {
+.nav-item:hover,
+.nav-subitem:hover {
   background: var(--fill-1);
   color: var(--t1);
 }
-.nav-item.active {
+.nav-item.active,
+.nav-subitem.active {
   background: var(--accent-dim);
   color: var(--accent);
   font-weight: 600;
@@ -397,27 +409,6 @@ onMounted(() => {
   gap: 2px;
   padding: 2px 0 2px 24px;
   position: relative;
-}
-.nav-subitem {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 7px 10px;
-  color: var(--t2);
-  font-size: var(--fs-base);
-  border-radius: var(--r-sm);
-  text-decoration: none;
-  transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
-}
-.nav-subitem:hover {
-  background: var(--fill-1);
-  color: var(--t1);
-}
-.nav-subitem.active {
-  background: var(--accent-dim);
-  color: var(--accent);
-  font-weight: 600;
 }
 /* 活动项左侧光条：与 .nav-item.active::before 落在同一条竖线上。
    偏移量要一路抵消到侧栏内缘：侧栏自身 padding-left 12px（.sidebar）
