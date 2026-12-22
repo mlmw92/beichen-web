@@ -1,6 +1,6 @@
 <template>
   <div class="overview">
-    <PageHeader title="系统概览" desc="主机、中间件与告警的实时健康总览">
+    <PageHeader title="系统概览" desc="主机、中间件与告警的实时健康总览" :guide="false">
       <template #actions>
         <el-button v-if="hiddenBlocks.length && !editing" size="small" @click="restoreHidden">
           已隐藏 {{ hiddenBlocks.length }} 个 · 恢复
