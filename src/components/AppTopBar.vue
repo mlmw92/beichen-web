@@ -1,15 +1,8 @@
 <template>
   <header class="topbar glass">
     <div class="topbar-left">
-      <el-button link class="fold-btn" @click="$emit('toggle')">
-        <el-icon :size="18"><Expand v-if="collapsed" /><Fold v-else /></el-icon>
-      </el-button>
-      <el-breadcrumb separator="/">
-        <el-breadcrumb-item :to="{ path: '/' }">首页</el-breadcrumb-item>
-        <template v-if="$route.name !== 'overview'">
-          <el-breadcrumb-item v-for="(b, i) in breadcrumb" :key="i">{{ b }}</el-breadcrumb-item>
-        </template>
-      </el-breadcrumb>
+      <!-- 页标题与内容区 PageHeader 同名即可定位；折叠按钮只留侧栏底部一处 -->
+      <span class="page-title">{{ breadcrumb.join(' / ') || '首页概览' }}</span>
     </div>
 
     <div class="topbar-right">
@@ -25,6 +18,18 @@
         <span>数据大屏</span>
       </button>
 
+      <span class="clock mono" :title="'告警计数每 30 秒自动刷新，倒计时 ' + countdown + 's'">
+        {{ clock }}<span class="clock-cd">-{{ countdown }}s</span>
+      </span>
+
+      <el-tooltip :content="density === 'compact' ? '切换为舒适行高' : '切换为紧凑行高'" placement="bottom">
+        <el-button class="icon-btn" :icon="Operation" circle size="small" @click="toggleDensity" />
+      </el-tooltip>
+
+      <el-tooltip :content="theme === 'dark' ? '切换为浅色' : '切换为深色'" placement="bottom">
+        <el-button class="icon-btn" :icon="theme === 'dark' ? Sunny : Moon" circle size="small" @click="toggleTheme" />
+      </el-tooltip>
+
       <el-tooltip content="刷新数据" placement="bottom">
         <el-button class="icon-btn" :icon="Refresh" circle size="small" @click="$emit('refresh')" />
       </el-tooltip>
@@ -36,7 +41,7 @@
       </el-tooltip>
 
       <el-dropdown trigger="click" @command="onUserCommand">
-        <button type="button" class="user-btn" :style="{ borderColor: themeColor }">
+        <button type="button" class="user-btn">
           {{ initials }}
         </button>
         <template #dropdown>
@@ -64,9 +69,10 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import { Expand, Fold, Refresh, Bell, Search, DataAnalysis, Select } from '@element-plus/icons-vue'
+import { Refresh, Bell, Search, DataAnalysis, Select, Sunny, Moon, Operation } from '@element-plus/icons-vue'
+import { applyTheme, currentTheme } from '../utils/theme'
 
 const props = defineProps({
   collapsed: Boolean,
@@ -78,28 +84,42 @@ const emit = defineEmits(['toggle', 'refresh', 'logout', 'change-theme', 'open-s
 
 const route = useRoute()
 
-/* ===== 换肤（自 MainLayout 原样迁入，逻辑未改） ===== */
-const THEMES = { b: '#4a9df0', a: '#00d9a3', c: '#8b5cf6' }
-const theme = ref(localStorage.getItem('beichen_theme') || 'b')
-const themeColor = computed(() => THEMES[theme.value] || THEMES.b)
-function applyTheme(t) {
-  theme.value = t
-  document.body.dataset.theme = t
-  localStorage.setItem('beichen_theme', t)
-}
+/* ===== 主题：深/浅双版（utils/theme.js 统一落 DOM + 持久化） ===== */
+const theme = ref(currentTheme())
 function changeTheme(t) {
-  applyTheme(t)
-  // 触发图表组件重新取色
-  window.dispatchEvent(new CustomEvent('beichen:theme-changed', { detail: t }))
+  theme.value = applyTheme(t, { dispatch: true })
 }
-applyTheme(theme.value)
+function toggleTheme() {
+  const t = theme.value === 'dark' ? 'light' : 'dark'
+  changeTheme(t)
+  emit('change-theme', t)
+}
+const themeOptions = [
+  { value: 'dark', color: '#6b93c4', label: '深色' },
+  { value: 'light', color: '#3a6ea5', label: '浅色' },
+]
 
-const THEME_LABELS = { b: '极光蓝（默认）', a: '星云青绿', c: '星河紫' }
-const themeOptions = Object.keys(THEMES).map((k) => ({
-  value: k,
-  color: THEMES[k],
-  label: THEME_LABELS[k] || k,
-}))
+/* ===== 表格密度：舒适 40px / 紧凑 34px ===== */
+const density = ref(document.body.dataset.density === 'compact' ? 'compact' : 'comfortable')
+function toggleDensity() {
+  density.value = density.value === 'compact' ? 'comfortable' : 'compact'
+  if (density.value === 'compact') document.body.dataset.density = 'compact'
+  else delete document.body.dataset.density
+  try { localStorage.setItem('beichen_density', density.value) } catch (e) { /* ignore */ }
+}
+
+/* ===== 实时时钟 + 告警计数刷新倒计时（壳层 30s 轮询，仅显示不另行触发） ===== */
+const clock = ref('')
+const countdown = ref(30)
+let clockTimer = null
+function tickClock() {
+  const d = new Date()
+  const pad = (n) => String(n).padStart(2, '0')
+  clock.value = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
+  countdown.value = 30 - (d.getSeconds() % 30)
+}
+onMounted(() => { tickClock(); clockTimer = setInterval(tickClock, 1000) })
+onUnmounted(() => { if (clockTimer) clearInterval(clockTimer) })
 
 function onUserCommand(cmd) {
   if (cmd === 'logout') {
@@ -164,7 +184,7 @@ const initials = computed(() => {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 0 20px;
+  padding: 0 16px;
   border-radius: 0;
   border-left: none;
   border-right: none;
@@ -177,22 +197,24 @@ const initials = computed(() => {
   gap: 12px;
   min-width: 0;
 }
-.fold-btn {
-  color: var(--t2);
-}
-.topbar :deep(.el-breadcrumb__inner),
-.topbar :deep(.el-breadcrumb__separator) {
-  color: var(--t3);
-  font-size: var(--fs-sm);
-  font-weight: 400;
-}
-.topbar :deep(.el-breadcrumb__inner.is-link:hover) {
-  color: var(--t1);
-}
-/* 当前页用正文色，形成"你在哪"的落点 */
-.topbar :deep(.el-breadcrumb__item:last-child .el-breadcrumb__inner) {
-  color: var(--t1);
+.page-title {
+  font-size: var(--fs-md);
   font-weight: 600;
+  color: var(--t1);
+  white-space: nowrap;
+}
+.clock {
+  font-size: var(--fs-sm);
+  color: var(--t2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.clock-cd {
+  color: var(--t3);
+  margin-left: 6px;
+}
+@media (max-width: 1024px) {
+  .clock { display: none; }
 }
 
 .topbar-right {
@@ -211,7 +233,7 @@ const initials = computed(() => {
   padding: 0 10px;
   border-radius: var(--r-sm);
   border: 1px solid var(--bd);
-  background: var(--s0);
+  background: var(--fill-1);
   color: var(--t3);
   font-family: var(--font);
   font-size: var(--fs-sm);

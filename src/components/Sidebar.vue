@@ -2,9 +2,12 @@
   <aside class="sidebar glass" :class="{ collapsed }">
       <div class="brand">
         <img v-if="brand.logo" :src="brand.logo" alt="logo" class="brand-logo" />
+        <svg v-else class="brand-mark" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 2 L14.5 9.5 L22 12 L14.5 14.5 L12 22 L9.5 14.5 L2 12 L9.5 9.5 Z" fill="currentColor" />
+        </svg>
         <div class="brand-text" v-show="!collapsed">
           <h1 :title="brand.name">{{ brand.name }}</h1>
-          <p v-if="brand.subtitle">{{ brand.subtitle }}</p>
+          <p class="brand-sub">{{ brand.subtitle || 'BEICHEN OPS' }}</p>
         </div>
       </div>
 
@@ -45,6 +48,7 @@
           <div class="nav-group-title" @click="onGroupClick(g)">
             <el-icon :size="15"><component :is="g.icon" /></el-icon>
             <span class="label" v-show="!collapsed">{{ g.label }}</span>
+            <span v-show="!collapsed" class="group-count mono">{{ g.items.length }}</span>
             <el-icon v-show="!collapsed" class="caret"><ArrowDown v-if="isGroupOpen(g)" /><ArrowRight v-else /></el-icon>
           </div>
         </el-tooltip>
@@ -88,17 +92,6 @@
         </div>
       </div>
     </nav>
-
-    <!-- 用户卡：头像 + 用户名 + 角色 -->
-    <div class="nav-foot">
-      <el-tooltip :content="username || 'admin'" placement="right" :disabled="!collapsed">
-        <div class="avatar">{{ initials }}</div>
-      </el-tooltip>
-      <div v-show="!collapsed" class="u-meta">
-        <div class="u-name">{{ username || 'admin' }}</div>
-        <div class="u-sub">{{ roleText }}</div>
-      </div>
-    </div>
 
     <!-- 版本信息（统一取 Server 运行版本，不再区分 Web/Server 版本） -->
     <div class="version-info" v-show="!collapsed">
@@ -165,17 +158,6 @@ const pinnedItems = computed(() =>
 
 const serverVersion = ref(WEB_VERSION) // 初始用构建内嵌版本，加载后覆盖为 Server 实际运行版本
 
-// 头像首字母：英文取前两位，中文取首字
-const initials = computed(() => {
-  const n = (props.username || '').trim()
-  if (!n) return 'AD'
-  return /^[\x00-\x7F]+$/.test(n) ? n.slice(0, 2).toUpperCase() : n.slice(0, 1)
-})
-
-const roleText = computed(() => {
-  const labels = props.roleLabels || []
-  return labels.length ? labels.join(' · ') : '用户'
-})
 
 // 按当前用户权限与模块开关过滤可见的菜单项
 // （前端隐藏仅为体验，真正鉴权以服务端为准）。
@@ -194,9 +176,9 @@ const visibleGroups = computed(() =>
     .filter((g) => g.items.length > 0),
 )
 
-// 分组的显式展开/收起状态。
-// 默认**全部展开**——此前只展开当前路由所在分组，导致 22 个页面全靠逐层点开；
-// 这里只记录"用户手动收起过"的分组（false），未记录的一律视为展开。
+// 分组展开状态：默认只展开当前路由所在分组（+常用置顶），其余收起，
+// 25 个模块全展开时侧栏太长、找页面靠滚动。用户手动展开的分组保持展开，
+// 路由切换时确保目标分组展开（见下方 watch）。
 const openGroups = ref({})
 
 // 高亮按**精确路径**判定：此前用 startsWith，于是 /assets 把 /assets/topology、
@@ -212,7 +194,8 @@ function isGroupActive(g) {
 }
 
 function isGroupOpen(g) {
-  return openGroups.value[g.key] !== false
+  if (g.key in openGroups.value) return openGroups.value[g.key]
+  return isGroupActive(g)
 }
 
 function onGroupClick(g) {
@@ -240,9 +223,7 @@ watch(
   () => route.path,
   () => {
     const active = groups.find(isGroupActive)
-    if (active && openGroups.value[active.key] === false) {
-      openGroups.value[active.key] = true
-    }
+    if (active) openGroups.value[active.key] = true
   }
 )
 
@@ -268,6 +249,8 @@ onMounted(() => {
   border-top: none;
   border-bottom: none;
   z-index: 50;
+  background-image: radial-gradient(var(--dot-grid) 1px, transparent 1px);
+  background-size: 18px 18px;
   transition: width 0.2s;
   overflow: hidden;
 }
@@ -278,30 +261,38 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 12px;
-  /* 顶栏下边框落在 56px（--topbar-h），品牌区的下边框必须落在同一条线上，
-     否则壳层顶部两条同级分隔线会撕开一道断口。侧栏自身 padding-top 为 0，
-     品牌区高度取 56px，给标题与副标题留出更舒适的呼吸空间。 */
+  /* 品牌区下边框与顶栏下边框落在同一条线上（同取 --topbar-h）。 */
   padding: 0 10px;
-  height: 56px;
+  height: var(--topbar-h);
+  flex-shrink: 0;
   border-bottom: 1px solid var(--bd);
-  margin-bottom: 16px;
+  margin-bottom: 12px;
 }
 .brand-logo {
-  width: 34px;
-  height: 34px;
-  border-radius: var(--r-lg);
+  width: 28px;
+  height: 28px;
+  border-radius: var(--r-sm);
   object-fit: contain;
   flex-shrink: 0;
   background: var(--fill-2);
-  box-shadow: 0 0 16px var(--accent-glow);
+}
+.brand-mark {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  color: var(--accent);
+}
+.sidebar.collapsed .brand {
+  justify-content: center;
+  padding: 0;
 }
 .brand-text {
   min-width: 0;
   overflow: hidden;
 }
 .brand-text h1 {
-  font-size: 19px;
-  font-weight: 700;
+  font-size: 15px;
+  font-weight: 600;
   line-height: 1.3;
   letter-spacing: 0.03em;
   white-space: nowrap;
@@ -309,10 +300,14 @@ onMounted(() => {
   text-overflow: ellipsis;
 }
 .brand-text p {
-  margin-top: 4px;
-  font-size: 13px;
-  line-height: 1.4;
-  color: var(--t2);
+  margin-top: 1px;
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--t3);
+}
+.brand-sub {
+  font-family: var(--mono);
+  letter-spacing: 0.08em;
 }
 .nav {
   flex: 1;
@@ -333,14 +328,14 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 40px;
+  height: 32px;
   /* .nav 是定高 flex 列容器，一级菜单是直接子项；不禁止收缩时会被压到图标行高（18px），
      导致点击后的高亮高度比二级菜单小。 */
   flex-shrink: 0;
   padding: 0 10px;
   box-sizing: border-box;
   color: var(--t2);
-  font-size: var(--fs-base);
+  font-size: var(--fs-sm);
   line-height: 1.2;
   border-radius: var(--r-sm);
   text-decoration: none;
@@ -353,7 +348,7 @@ onMounted(() => {
 }
 .nav-item.active,
 .nav-subitem.active {
-  background: var(--accent-dim);
+  background: var(--sel);
   color: var(--accent);
   font-weight: 600;
 }
@@ -382,7 +377,7 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 6px 10px;
+  padding: 8px 10px 4px;
   color: var(--t3);
   font-size: 12px;
   font-weight: 600;
@@ -398,6 +393,11 @@ onMounted(() => {
 }
 .nav-group.group-active .nav-group-title {
   color: var(--accent);
+}
+.group-count {
+  color: var(--t3);
+  font-size: 12px;
+  opacity: 0.75;
 }
 .nav-group-title .caret {
   margin-left: auto;
@@ -438,55 +438,6 @@ onMounted(() => {
 .ext-icon {
   margin-left: auto;
   color: var(--t3);
-}
-/* 用户卡：头像 + 用户名 + 角色 · 版本 */
-.nav-foot {
-  margin-top: 8px;
-  padding: 10px 4px 2px;
-  border-top: 1px solid var(--bd);
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-.avatar {
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  flex-shrink: 0;
-  background: var(--accent-dim);
-  border: 1px solid var(--accent);
-  color: var(--accent);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-}
-.u-meta {
-  min-width: 0;
-}
-.u-name {
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  color: var(--t1);
-  line-height: 1.3;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.u-sub {
-  font-size: 12px;
-  color: var(--t3);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.sidebar.collapsed .nav-foot {
-  justify-content: center;
-  padding-left: 0;
-  padding-right: 0;
 }
 /* 版本信息（保持与改造前一致的呈现：左侧「版本」标签 + 右侧等宽字体版本号） */
 .version-info {
@@ -537,7 +488,7 @@ onMounted(() => {
   align-items: center;
   gap: 8px;
   padding: 6px 10px;
-  border-radius: 8px;
+  border-radius: var(--r-sm);
   color: var(--t2);
   font-size: var(--fs-sm);
   text-decoration: none;

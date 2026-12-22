@@ -1,6 +1,30 @@
-// echarts.js — ECharts 科技感图表封装（渐变面积线）。
-import * as echarts from 'echarts'
+// echarts.js — ECharts 图表封装（面积线/柱/饼/仪表/地图散点与动线/拓扑图）。
+// 按需引入：只注册全仓实际用到的 chart/component/renderer（已 grep 核对
+// series type 与 option 组件），导出的 echarts 对象 API 与全量引入保持兼容
+// （init / registerMap / graphic.LinearGradient 等照常可用）。
+import * as echarts from 'echarts/core'
+import {
+  LineChart, BarChart, PieChart, GaugeChart,
+  EffectScatterChart, LinesChart, GraphChart, MapChart,
+} from 'echarts/charts'
+import {
+  GridComponent, TooltipComponent, LegendComponent, TitleComponent,
+  DataZoomComponent, GeoComponent,
+  MarkLineComponent, MarkAreaComponent, MarkPointComponent,
+} from 'echarts/components'
+import { CanvasRenderer, SVGRenderer } from 'echarts/renderers'
 import { geoCoord } from './geoCoords'
+
+echarts.use([
+  LineChart, BarChart, PieChart, GaugeChart,
+  EffectScatterChart, LinesChart, GraphChart, MapChart,
+  GridComponent, TooltipComponent, LegendComponent, TitleComponent,
+  DataZoomComponent, GeoComponent,
+  MarkLineComponent, MarkAreaComponent, MarkPointComponent,
+  CanvasRenderer,
+  // SVG 渲染器供单测在 jsdom（无 canvas）下真实渲染 option
+  SVGRenderer,
+])
 
 // =========================================================
 // 图表配色跟随主题
@@ -9,12 +33,12 @@ import { geoCoord } from './geoCoords'
 // 现在统一从 CSS 令牌 --chart-* 读取，切主题自动失效重取。
 // =========================================================
 const FALLBACK = {
-  cyan: '#22d3ee',
-  blue: '#3b82f6',
-  purple: '#a855f7',
-  amber: '#f59e0b',
-  red: '#ef4444',
-  green: '#22c55e',
+  cyan: '#6b93c4',
+  blue: '#5b84b8',
+  purple: '#8d94a6',
+  amber: '#d9a441',
+  red: '#e05d6a',
+  green: '#3fb27f',
 }
 const VAR_OF = {
   cyan: '--chart-cyan',
@@ -66,8 +90,8 @@ export const COLORS = new Proxy(
   }
 )
 
-const AXIS = '#9fb3c8'
-const SPLIT = 'rgba(34,211,238,0.08)'
+const AXIS = '#9aa7ba'
+const SPLIT = 'rgba(107,147,196,0.08)'
 // 坐标轴与分割线同样走令牌（惰性读取，切主题后下一次取色即生效）
 const axisColor = () => cssVar('--t2', AXIS)
 const splitColor = () => cssVar('--grid-line', SPLIT)
@@ -238,7 +262,7 @@ export function mwTrendOption(series, opts) {
     tooltip: {
       trigger: 'axis',
       backgroundColor: 'rgba(11,17,32,0.92)',
-      borderColor: 'rgba(34,211,238,0.3)',
+      borderColor: 'rgba(107,147,196,0.3)',
       textStyle: { color: '#e5edf7', fontSize: 12 },
       valueFormatter: o.tipFormatter || ((v) => (v == null ? '-' : axisValueFormatter(v, o.unit))),
     },
@@ -373,7 +397,7 @@ export function monitorOption(opts) {
         trigger: 'axis',
         axisPointer: { type: 'shadow' },
         backgroundColor: 'rgba(11,17,32,0.92)',
-        borderColor: 'rgba(34,211,238,0.3)',
+        borderColor: 'rgba(107,147,196,0.3)',
         textStyle: { color: '#e5edf7', fontSize: 12 },
       },
       xAxis: { type: 'category', data: latest.map((s) => s.name), axisLine: { lineStyle: { color: axisColor() } }, axisLabel: { color: axisColor(), fontSize: 11, hideOverlap: true } },
@@ -433,7 +457,7 @@ export function monitorOption(opts) {
     tooltip: {
       trigger: 'axis',
       backgroundColor: 'rgba(11,17,32,0.92)',
-      borderColor: 'rgba(34,211,238,0.3)',
+      borderColor: 'rgba(107,147,196,0.3)',
       textStyle: { color: '#e5edf7', fontSize: 12 },
       valueFormatter: o.tipFormatter || ((v) => (v == null ? '-' : axisValueFormatter(v, o.unit))),
     },
@@ -564,8 +588,8 @@ export function mapGeoOption(scope, data) {
         type: 'lines',
         coordinateSystem: 'geo',
         zlevel: 2,
-        effect: { show: true, period: 4, trailLength: 0.25, symbol: 'arrow', symbolSize: 4, color: '#22d3ee' },
-        lineStyle: { color: 'rgba(34,211,238,0.45)', width: 1, curveness: 0.3 },
+        effect: { show: true, period: 4, trailLength: 0.25, symbol: 'arrow', symbolSize: 4, color: '#6b93c4' },
+        lineStyle: { color: 'rgba(107,147,196,0.45)', width: 1, curveness: 0.3 },
         data: lineData,
       })
     }
@@ -588,7 +612,7 @@ export function mapGeoOption(scope, data) {
         zlevel: 2,
         rippleEffect: { brushType: 'stroke', scale: 3 },
         symbolSize: (val) => Math.max(6, Math.min(28, Math.sqrt(val[2] || 1) * 3)),
-        itemStyle: { color: '#f59e0b', shadowBlur: 14, shadowColor: '#f59e0b' },
+        itemStyle: { color: '#d9a441', shadowBlur: 6, shadowColor: '#d9a441' },
         label: { show: false },
         data: pts,
       })
@@ -614,7 +638,7 @@ export function mapGeoOption(scope, data) {
         symbolSize: 26,
         symbolOffset: [0, '-50%'],
         rippleEffect: { brushType: 'stroke', scale: 3.5, period: 3 },
-        itemStyle: { color: '#22c55e', shadowBlur: 18, shadowColor: '#22c55e' },
+        itemStyle: { color: '#3fb27f', shadowBlur: 6, shadowColor: '#3fb27f' },
         label: {
           show: true,
           formatter: '{b}',
@@ -624,7 +648,7 @@ export function mapGeoOption(scope, data) {
           fontSize: 12,
           fontWeight: 600,
           backgroundColor: 'rgba(6,32,20,0.75)',
-          borderColor: 'rgba(34,197,94,0.6)',
+          borderColor: 'rgba(63,178,127,0.6)',
           borderWidth: 1,
           borderRadius: 3,
           padding: [3, 6],
@@ -638,7 +662,7 @@ export function mapGeoOption(scope, data) {
     tooltip: {
       trigger: 'item',
       backgroundColor: 'rgba(11,17,32,0.92)',
-      borderColor: 'rgba(34,211,238,0.3)',
+      borderColor: 'rgba(107,147,196,0.3)',
       textStyle: { color: '#e5edf7', fontSize: 12 },
       confine: true,
       formatter: (p) => {
@@ -663,13 +687,13 @@ export function mapGeoOption(scope, data) {
       layoutCenter: ['50%', '50%'],
       layoutSize: isWorld ? '96%' : '92%',
       itemStyle: {
-        areaColor: 'rgba(59,130,246,0.12)',
-        borderColor: 'rgba(34,211,238,0.35)',
+        areaColor: 'rgba(107,147,196,0.10)',
+        borderColor: 'rgba(107,147,196,0.35)',
         borderWidth: 0.8,
       },
       emphasis: {
         label: { show: false },
-        itemStyle: { areaColor: 'rgba(34,211,238,0.25)' },
+        itemStyle: { areaColor: 'rgba(107,147,196,0.22)' },
       },
       // 部署点所在区域底色高亮；世界地图的 GeoJSON 区域名为英文，需用 countryEn
       regions: o.deployPoints && o.deployPoints[0]
@@ -677,7 +701,7 @@ export function mapGeoOption(scope, data) {
             name: isWorld
               ? o.deployPoints[0].countryEn || o.deployPoints[0].name
               : o.deployPoints[0].name,
-            itemStyle: { areaColor: 'rgba(34,197,94,0.18)' },
+            itemStyle: { areaColor: 'rgba(63,178,127,0.16)' },
           }]
         : [],
     },

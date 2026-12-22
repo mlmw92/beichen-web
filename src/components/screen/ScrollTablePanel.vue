@@ -266,9 +266,9 @@ watch(
   color: var(--info);
 }
 .st-badge.tag {
-  background: rgba(34, 211, 238, 0.12);
+  background: rgba(107, 147, 196, 0.12);
   color: var(--accent);
-  border: 1px solid rgba(34, 211, 238, 0.25);
+  border: 1px solid rgba(107, 147, 196, 0.25);
 }
 .st-bar-val {
   display: flex;

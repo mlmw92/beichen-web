@@ -11,6 +11,16 @@ export default defineConfig({
     outDir: 'dist',
     emptyOutDir: true,
     assetsDir: 'assets',
+    rollupOptions: {
+      output: {
+        // 大依赖拆独立 chunk：主包只剩业务壳层，EP/ECharts 可长期缓存、
+        // 与业务代码并行下载；页面 chunk 仍按路由懒加载。
+        manualChunks: {
+          'vendor-element': ['element-plus'],
+          'vendor-echarts': ['echarts/core', 'echarts/charts', 'echarts/components', 'echarts/renderers', 'vue-echarts'],
+        },
+      },
+    },
   },
   server: {
     port: 5173,

@@ -1276,7 +1276,7 @@ defineExpose({ reload: load })
 .hosts-view {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
 }
 /* 窄屏自动收起列的说明条：与批量条/表格同处一个卡片内，留出下间距 */
 .narrow-cols-tip {
@@ -1362,8 +1362,8 @@ defineExpose({ reload: load })
   background: var(--fill-1);
 }
 .ver-cell.release {
-  color: var(--accent);
-  background: var(--accent-dim);
+  color: var(--t2);
+  background: var(--fill-1);
 }
 .ver-dot {
   display: inline-block;
@@ -1387,7 +1387,7 @@ defineExpose({ reload: load })
 }
 .status-led.on {
   background: var(--ok);
-  box-shadow: 0 0 6px var(--ok);
+  box-shadow: 0 0 4px var(--ok-dim);
 }
 .status-led.off {
   background: var(--danger);
@@ -1430,18 +1430,20 @@ defineExpose({ reload: load })
 }
 .mini-bar {
   flex: 1;
-  height: 5px;
+  height: 6px;
   background: var(--fill-2);
-  border-radius: 3px;
+  border-radius: 1px;
   overflow: hidden;
   min-width: 40px;
+  /* 分段刻度：用遮罩把填充切成仪器式刻度格 */
+  -webkit-mask-image: repeating-linear-gradient(90deg, #000 0 5px, transparent 5px 7px);
+  mask-image: repeating-linear-gradient(90deg, #000 0 5px, transparent 5px 7px);
 }
 .mini-bar-fill {
   height: 100%;
-  border-radius: 3px;
   transition: width 0.3s;
 }
-.mini-bar-fill.green { background: var(--accent); }
+.mini-bar-fill.green { background: var(--ok); }
 .mini-bar-fill.amber { background: var(--warn); }
 .mini-bar-fill.red { background: var(--danger); }
 
@@ -1459,7 +1461,7 @@ defineExpose({ reload: load })
   color: var(--t2);
   white-space: nowrap;
 }
-.rate-sm.green { color: var(--accent); }
+.rate-sm.green { color: var(--t2); }
 .rate-sm.amber { color: var(--warn); }
 .rate-sm.red { color: var(--danger); }
 .rate small {

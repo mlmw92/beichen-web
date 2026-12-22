@@ -138,7 +138,7 @@ function formatUptime(s) {
 .idd-tag { font-size: 13px; padding: 2px 8px; border-radius: 4px; border: 1px solid rgba(255, 255, 255, .12); }
 .idd-tag.master { background: rgba(220, 56, 45, .18); color: #ff8a80; border-color: rgba(220, 56, 45, .35); }
 .idd-tag.slave { background: rgba(34, 197, 94, .15); color: #4ade80; border-color: rgba(34, 197, 94, .3); }
-.idd-tag.topo { background: rgba(56, 189, 248, .12); color: #7dd3fc; border-color: rgba(56, 189, 248, .3); }
+.idd-tag.topo { background: rgba(107, 147, 196, .12); color: #7dd3fc; border-color: rgba(107, 147, 196, .3); }
 .idd-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; padding: 10px 0; border-top: 1px solid rgba(255, 255, 255, .06); border-bottom: 1px solid rgba(255, 255, 255, .06); margin-bottom: 10px; }
 .idd-meta-item { font-size: 13px; color: #94a3b8; }
 .idd-meta-item b { color: #e5e7eb; font-weight: 600; margin-left: 6px; }

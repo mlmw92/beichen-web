@@ -797,7 +797,7 @@ function clusterHealthText(grp) { return clusterHealth(grp).text }
 function barTooltip(formatter) {
   return {
     trigger: 'axis', axisPointer: { type: 'shadow' },
-    backgroundColor: 'rgba(11,17,32,0.92)', borderColor: 'rgba(34,211,238,0.3)', textStyle: { color: TEXT_COLOR },
+    backgroundColor: 'rgba(11,17,32,0.92)', borderColor: 'rgba(107,147,196,0.3)', textStyle: { color: TEXT_COLOR },
     formatter,
   }
 }
@@ -1091,7 +1091,7 @@ onMounted(() => {
   padding: 2px 8px;
   border-radius: 4px;
   font-size: 13px;
-  background: rgba(56, 189, 248, 0.12);
+  background: rgba(107, 147, 196, 0.12);
   color: var(--info);
 }
 .mem-cell {

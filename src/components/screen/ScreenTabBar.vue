@@ -141,13 +141,13 @@ onMounted(() => {
 
 .tab-item:hover {
   color: var(--t1);
-  background: rgba(56, 189, 248, 0.08);
+  background: rgba(107, 147, 196, 0.08);
 }
 
 .tab-item.active {
   color: #050a14;
-  background: linear-gradient(180deg, rgba(56,189,248,0.95) 0%, rgba(14,165,233,0.95) 100%);
-  box-shadow: 0 0 14px rgba(56, 189, 248, 0.35);
+  background: linear-gradient(180deg, rgba(107,147,196,0.95) 0%, rgba(91,132,184,0.95) 100%);
+  box-shadow: 0 0 14px rgba(107, 147, 196, 0.35);
   font-weight: 700;
 }
 

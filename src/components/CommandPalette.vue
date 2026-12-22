@@ -95,6 +95,7 @@ import { useAuth } from '../composables/useAuth'
 import { useModules } from '../composables/useModules'
 import { pathModule, pageDomain } from '../modules/catalog'
 import EmptyState from './common/EmptyState.vue'
+import { applyTheme } from '../utils/theme'
 
 /* =========================================================
  * 数据源分三类：
@@ -184,17 +185,12 @@ function groupOf(path) {
 }
 
 /* ---- 命令定义（面板内自足，不依赖页面上下文） ---- */
-const THEME_NAMES = { b: '极光蓝', a: '星云青绿', c: '星河紫' }
 function setTheme(t) {
-  document.body.dataset.theme = t
-  try { localStorage.setItem('beichen_theme', t) } catch (e) { /* ignore */ }
-  // 图表组件监听此事件重新取色（与 AppTopBar 同一约定）
-  window.dispatchEvent(new CustomEvent('beichen:theme-changed', { detail: t }))
+  applyTheme(t, { dispatch: true })
 }
 const COMMANDS = [
-  { id: 'cmd:theme:b', label: '切换主题：极光蓝', hint: '命令', icon: Brush, keywords: 'theme 主题 换肤 颜色 皮肤 极光蓝', run: () => setTheme('b') },
-  { id: 'cmd:theme:a', label: '切换主题：星云青绿', hint: '命令', icon: Brush, keywords: 'theme 主题 换肤 颜色 皮肤 青绿 绿色', run: () => setTheme('a') },
-  { id: 'cmd:theme:c', label: '切换主题：星河紫', hint: '命令', icon: Brush, keywords: 'theme 主题 换肤 颜色 皮肤 紫', run: () => setTheme('c') },
+  { id: 'cmd:theme:dark', label: '切换主题：深色', hint: '命令', icon: Brush, keywords: 'theme 主题 换肤 颜色 皮肤 深色 dark', run: () => setTheme('dark') },
+  { id: 'cmd:theme:light', label: '切换主题：浅色', hint: '命令', icon: Brush, keywords: 'theme 主题 换肤 颜色 皮肤 浅色 light', run: () => setTheme('light') },
   { id: 'cmd:refresh', label: '刷新当前页数据', hint: '命令', icon: Refresh, keywords: 'refresh reload 刷新 重新加载 同步', run: () => window.dispatchEvent(new CustomEvent('beichen:refresh')) },
   { id: 'cmd:screen', label: '打开数据大屏', hint: '命令', icon: DataAnalysis, keywords: 'screen 大屏 监控墙 电视墙 dashboard', to: '/screen' },
   { id: 'cmd:home', label: '返回首页概览', hint: '命令', icon: Odometer, keywords: 'home 首页 概览 overview', to: '/' },
@@ -485,7 +481,7 @@ defineExpose({ open, close, toggle: () => (visible.value ? close() : open()) })
   max-width: calc(100vw - 32px);
   background: var(--s3);
   border: 1px solid var(--bd-strong);
-  border-radius: var(--r-lg);
+  border-radius: var(--r-md);
   box-shadow: var(--sh-3);
   overflow: hidden;
 }

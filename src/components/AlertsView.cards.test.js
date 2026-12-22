@@ -15,10 +15,23 @@ vi.mock('vue-router', () => ({
   useRoute: () => ({ query: {}, path: '/alerts' }),
 }))
 
-vi.mock('echarts', () => ({
-  init: vi.fn(() => ({ setOption: vi.fn(), resize: vi.fn(), dispose: vi.fn(), on: vi.fn(), off: vi.fn(), isDisposed: vi.fn(() => false) })),
+vi.mock('echarts/core', () => ({
+  use: vi.fn(),
+  registerMap: vi.fn(),
   graphic: { LinearGradient: vi.fn() },
+  init: vi.fn(() => ({ setOption: vi.fn(), resize: vi.fn(), dispose: vi.fn(), on: vi.fn(), off: vi.fn(), isDisposed: vi.fn(() => false) })),
 }))
+// charts/echarts.js 已改按需引入（echarts/core + 子模块），mock 需同步覆盖
+vi.mock('echarts/charts', () => ({
+  LineChart: {}, BarChart: {}, PieChart: {}, GaugeChart: {},
+  EffectScatterChart: {}, LinesChart: {}, GraphChart: {}, MapChart: {},
+}))
+vi.mock('echarts/components', () => ({
+  GridComponent: {}, TooltipComponent: {}, LegendComponent: {}, TitleComponent: {},
+  DataZoomComponent: {}, GeoComponent: {},
+  MarkLineComponent: {}, MarkAreaComponent: {}, MarkPointComponent: {},
+}))
+vi.mock('echarts/renderers', () => ({ CanvasRenderer: {}, SVGRenderer: {} }))
 
 vi.mock('../composables/useAuth', () => ({
   default: () => ({ can: () => true, principal: { loaded: true, permissions: [] } }),

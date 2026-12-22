@@ -38,6 +38,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import VChart from 'vue-echarts'
+import '../../charts/echarts' // 注册按需图表（原由 main.js 全局挂载）
 import { DataLine } from '@element-plus/icons-vue'
 import EmptyState from '../common/EmptyState.vue'
 // 视觉与全站 KPI 卡统一：本组件只负责「数据 + sparkline」，样式不再自持一份
@@ -110,9 +111,9 @@ function onThemeChanged() {
 }
 const accent = computed(() => {
   themeTick.value // 依赖：换肤时重新取色
-  if (typeof window === 'undefined' || !document.body) return '#4a9df0'
+  if (typeof window === 'undefined' || !document.body) return '#6b93c4'
   const v = getComputedStyle(document.body).getPropertyValue('--accent').trim()
-  return v || '#4a9df0'
+  return v || '#6b93c4'
 })
 
 onMounted(() => window.addEventListener('beichen:theme-changed', onThemeChanged))

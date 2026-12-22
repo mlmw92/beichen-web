@@ -49,7 +49,7 @@ let accentRGB = { r: 56, g: 189, b: 248 }
 
 function refreshAccent() {
   const el = canvasRef.value?.parentElement || document.body
-  const color = getComputedStyle(el).getPropertyValue('--accent').trim() || '#38bdf8'
+  const color = getComputedStyle(el).getPropertyValue('--accent').trim() || '#6b93c4'
   // hex / rgb / named -> rgb
   const div = document.createElement('div')
   div.style.color = color

@@ -24,10 +24,22 @@ vi.mock('vue-router', () => ({
 // 关系图（影响面里的波及范围）与抽屉趋势图都用它自己的接口，这里只要求它不报错。
 // TrendChart 会调 chart.isDisposed()，桩必须带上——否则 jsdom 下抛
 // "chart.isDisposed is not a function"，把抽屉里的断言全部带崩。
-vi.mock('echarts', () => ({
+vi.mock('echarts/core', () => ({
+  use: vi.fn(),
+  registerMap: vi.fn(),
   init: vi.fn(() => ({ setOption: vi.fn(), resize: vi.fn(), dispose: vi.fn(), on: vi.fn(), off: vi.fn(), isDisposed: vi.fn(() => false) })),
-  graphic: { LinearGradient: vi.fn() },
 }))
+// charts/echarts.js 已改按需引入（echarts/core + 子模块），mock 需同步覆盖
+vi.mock('echarts/charts', () => ({
+  LineChart: {}, BarChart: {}, PieChart: {}, GaugeChart: {},
+  EffectScatterChart: {}, LinesChart: {}, GraphChart: {}, MapChart: {},
+}))
+vi.mock('echarts/components', () => ({
+  GridComponent: {}, TooltipComponent: {}, LegendComponent: {}, TitleComponent: {},
+  DataZoomComponent: {}, GeoComponent: {},
+  MarkLineComponent: {}, MarkAreaComponent: {}, MarkPointComponent: {},
+}))
+vi.mock('echarts/renderers', () => ({ CanvasRenderer: {}, SVGRenderer: {} }))
 
 // 这里刻意**不**部分 mock @element-plus/icons-vue：
 // 本用例挂了 ElementPlus 插件（抽屉要真渲染），EP 组件自身也会 import 图标

@@ -376,7 +376,7 @@ function renderStatus() {
       tooltip: {
         trigger: 'axis',
         backgroundColor: 'rgba(11,17,32,0.92)',
-        borderColor: 'rgba(34,211,238,0.3)',
+        borderColor: 'rgba(107,147,196,0.3)',
         textStyle: { color: '#e5edf7', fontSize: 12 },
       },
       grid: { top: 24, left: 44, right: 12, bottom: 26 },
@@ -586,7 +586,7 @@ onUnmounted(() => {
   gap: 10px;
   padding: 7px 12px;
   flex-shrink: 0;
-  border: 1px solid rgba(34, 211, 238, 0.14);
+  border: 1px solid rgba(107, 147, 196, 0.14);
   background: linear-gradient(90deg, rgba(16, 36, 58, 0.88), rgba(13, 24, 42, 0.72));
 }
 
@@ -599,7 +599,7 @@ onUnmounted(() => {
 .nt-instance-select {
   min-width: 220px;
   padding: 5px 28px 5px 9px;
-  border: 1px solid rgba(34, 211, 238, 0.36);
+  border: 1px solid rgba(107, 147, 196, 0.36);
   border-radius: 5px;
   background: rgba(5, 15, 29, 0.82);
   color: var(--t1);
@@ -609,7 +609,7 @@ onUnmounted(() => {
 
 .nt-instance-select:focus {
   border-color: var(--accent);
-  box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.12);
+  box-shadow: 0 0 0 2px rgba(107, 147, 196, 0.12);
 }
 
 .nt-instance-hint {
@@ -691,7 +691,7 @@ onUnmounted(() => {
 .internal-ip-filter input:checked + .filter-toggle {
   border-color: var(--accent);
   background: var(--accent-dim);
-  box-shadow: 0 0 8px rgba(34, 211, 238, 0.2);
+  box-shadow: 0 0 8px rgba(107, 147, 196, 0.2);
 }
 
 .internal-ip-filter input:checked + .filter-toggle::after {
@@ -786,7 +786,7 @@ onUnmounted(() => {
   display: block;
   height: 100%;
   border-radius: 2px;
-  background: linear-gradient(90deg, rgba(34, 211, 238, 0.4), #22d3ee);
+  background: linear-gradient(90deg, rgba(107, 147, 196, 0.4), #6b93c4);
 }
 
 .rk-val {
@@ -849,7 +849,7 @@ onUnmounted(() => {
   width: 3px;
   height: 12px;
   border-radius: 2px;
-  background: var(--accent, #22d3ee);
+  background: var(--accent, #6b93c4);
 }
 
 .ntm-scope {

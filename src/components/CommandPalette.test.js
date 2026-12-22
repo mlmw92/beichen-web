@@ -82,7 +82,8 @@ describe('命令面板', () => {
 
     const text = w.text()
     expect(text).toContain('命令')
-    expect(text).toContain('切换主题：极光蓝')
+    expect(text).toContain('切换主题：深色')
+    expect(text).toContain('切换主题：浅色')
     expect(text).toContain('刷新当前页数据')
     // node/:name 不能直达
     expect(text).not.toContain('主机详情')
@@ -93,9 +94,9 @@ describe('命令面板', () => {
     const w = mountPalette()
     await openPalette(w)
 
-    await w.find('.cmdk-input').setValue('切极')
+    await w.find('.cmdk-input').setValue('切深')
     const labels = w.findAll('[role="option"]').map((o) => o.text())
-    expect(labels.join('|')).toContain('切换主题：极光蓝')
+    expect(labels.join('|')).toContain('切换主题：深色')
     w.unmount()
   })
 
@@ -105,7 +106,7 @@ describe('命令面板', () => {
 
     // 空查询下第一个分组是「命令」，首项即切换主题
     await w.find('[role="option"]').trigger('click')
-    expect(localStorage.getItem('beichen-cmdk-recent')).toContain('cmd:theme:b')
+    expect(localStorage.getItem('beichen-cmdk-recent')).toContain('cmd:theme:dark')
 
     await openPalette(w)
     expect(w.text()).toContain('最近访问')

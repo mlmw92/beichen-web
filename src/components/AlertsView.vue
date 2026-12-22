@@ -1775,9 +1775,14 @@ onUnmounted(() => {
   flex-direction: column;
   gap: 16px;
 }
-/* 概览卡内嵌的指标格：用 s2 表达层级，去掉阴影避免"卡片叠卡片" */
+/* 统计读数条：六个可点筛选的读数格，分隔线分格，不做卡片墙 */
 .alert-stats {
   margin-bottom: 0;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 0;
+  border: 1px solid var(--bd);
+  border-radius: var(--r-md);
+  overflow: hidden;
 }
 .alert-stats .kpi {
   display: block;
@@ -1786,28 +1791,40 @@ onUnmounted(() => {
   font: inherit;
   color: inherit;
   cursor: pointer;
-  background: var(--s2);
+  background: transparent;
+  border: none;
+  border-radius: 0;
   box-shadow: none;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  padding: 12px 16px;
+  transition: background 0.15s ease;
+}
+.alert-stats .kpi + .kpi {
+  border-left: 1px solid var(--bd);
 }
 .alert-stats .kpi:hover {
-  border-color: var(--accent);
+  background: var(--fill-1);
+}
+.alert-stats .kpi .kpi-value {
+  font-size: 18px;
+}
+@media (max-width: 1024px) {
+  .alert-stats { grid-template-columns: repeat(3, 1fr); }
+  .alert-stats .kpi:nth-child(4) { border-left: none; }
 }
 .alert-stats .kpi:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 .alert-stats .kpi.active {
-  border-color: var(--accent);
-  box-shadow: inset 0 0 0 1px var(--accent);
+  background: var(--sel);
+  box-shadow: inset 0 -2px 0 var(--accent);
 }
 .alert-stats .kpi.active .kpi-label {
   color: var(--accent);
 }
-/* 异常指标整块变红：不用色条，避免与"选中/激活"语义混淆 */
+/* 异常指标只让数字变红，不整块染色 */
 .alert-stats .kpi.kpi-alert {
-  background: var(--danger-dim);
-  border-color: var(--danger-bd);
+  background: transparent;
 }
 .alert-refresh-error {
   color: var(--danger);

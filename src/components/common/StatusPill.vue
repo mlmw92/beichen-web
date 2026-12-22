@@ -7,7 +7,7 @@
 </template>
 
 <script setup>
-// 12px 轻量药丸：用于高密度列表的状态表达。
+// 12px 方形状态标签：用于高密度列表的状态表达。
 // tone 只允许表达真实状态（ok/warn/danger/info），muted 用于"无状态"。
 // icon 提供"颜色之外的第二编码"（色盲友好）；text 用于免插槽的简单用法。
 defineProps({
@@ -25,7 +25,7 @@ defineProps({
   align-items: center;
   gap: 5px;
   padding: 2px 8px;
-  border-radius: var(--r-pill);
+  border-radius: var(--r-xs);
   font-size: var(--fs-xs);
   font-weight: 600;
   line-height: 1.6;

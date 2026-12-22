@@ -721,7 +721,7 @@ onBeforeUnmount(() => {
   background: var(--warn, #ffb547);
 }
 .ai-seg.info {
-  background: var(--info, #38bdf8);
+  background: var(--info, #6b93c4);
 }
 .ai-alarm-legend {
   display: flex;

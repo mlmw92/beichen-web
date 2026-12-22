@@ -2,16 +2,26 @@
   <div class="page-head">
     <div class="page-header">
       <div class="ph-text">
-        <h2 class="ph-title">{{ title }}</h2>
+        <div class="ph-title-row">
+          <h2 class="ph-title">{{ title }}</h2>
+          <button
+            v-if="resolvedGuide"
+            type="button"
+            class="ph-guide-btn"
+            :aria-expanded="String(guideOpen)"
+            title="页面说明"
+            @click="guideOpen = !guideOpen"
+          >?</button>
+        </div>
         <p v-if="desc" class="ph-desc">{{ desc }}</p>
       </div>
       <div v-if="$slots.actions" class="ph-actions">
         <slot name="actions" />
       </div>
     </div>
-    <!-- 页面说明框：按当前路由 name 从 pageGuides 取，类似 Element Plus 文档的提示块。
-         传 :guide="false" 可隐藏，传对象可覆盖单页说明。 -->
-    <div v-if="resolvedGuide" class="page-guide" role="note">
+    <!-- 页面说明：默认收起，点标题旁 ? 展开（常驻说明框是每页的噪音）。
+         按当前路由 name 从 pageGuides 取；传 :guide="false" 可隐藏，传对象可覆盖。 -->
+    <div v-if="resolvedGuide && guideOpen" class="page-guide" role="note">
       <div class="pg-head">
         <span class="pg-badge">说明</span>
         <span v-if="showGuideTitle" class="pg-title">{{ resolvedGuide.title }}</span>
@@ -27,7 +37,7 @@
 <script setup>
 // 全站统一页头：标题 + 描述 + 右侧操作区 + 页面说明框。
 // 刻意不使用渐变文字——标题只是标题，层级靠字号与字重表达。
-import { computed, getCurrentInstance } from 'vue'
+import { computed, getCurrentInstance, ref } from 'vue'
 import { guideForRoute } from '../../config/pageGuides'
 
 const props = defineProps({
@@ -39,6 +49,7 @@ const props = defineProps({
 
 // 部分组件单测不注入 vue-router，这里安全读取全局 $route，避免测试因缺少路由报错或告警。
 const inst = getCurrentInstance()
+const guideOpen = ref(false)
 const resolvedGuide = computed(() => {
   if (props.guide === false) return null
   if (props.guide && typeof props.guide === 'object') return props.guide
@@ -56,7 +67,7 @@ const showGuideTitle = computed(() => {
 
 <style scoped>
 .page-head {
-  margin-bottom: 20px;
+  margin-bottom: 16px;
 }
 .page-header {
   display: flex;
@@ -70,8 +81,29 @@ const showGuideTitle = computed(() => {
 .ph-text {
   min-width: 0;
 }
+.ph-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ph-guide-btn {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1px solid var(--bd-strong);
+  background: transparent;
+  color: var(--t3);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.ph-guide-btn:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
 .ph-title {
-  font-size: var(--fs-2xl);
+  font-size: 16px;
   font-weight: 600;
   line-height: 1.25;
   letter-spacing: -0.01em;
@@ -94,11 +126,11 @@ const showGuideTitle = computed(() => {
 .page-guide {
   margin-top: 12px;
   padding: 10px 14px;
-  border: 1px solid rgba(64, 158, 255, 0.28);
-  border-left: 3px solid var(--info, #409eff);
-  border-radius: var(--r-md, 8px);
-  background: rgba(64, 158, 255, 0.07);
-  color: var(--t2, #4b5563);
+  border: 1px solid var(--bd);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--r-md);
+  background: var(--fill-1);
+  color: var(--t2);
   font-size: var(--fs-sm);
   line-height: 1.65;
 }
@@ -112,8 +144,8 @@ const showGuideTitle = computed(() => {
   flex: 0 0 auto;
   padding: 0 6px;
   border-radius: 4px;
-  background: rgba(64, 158, 255, 0.16);
-  color: var(--info, #409eff);
+  background: var(--accent-dim);
+  color: var(--accent);
   font-size: var(--fs-xs);
   line-height: 1.6;
   font-weight: 600;

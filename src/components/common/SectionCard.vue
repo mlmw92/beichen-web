@@ -2,7 +2,6 @@
   <section class="card sec-card">
     <header v-if="title || $slots.actions" class="sec-head">
       <div class="sec-title-wrap">
-        <span v-if="title" class="accent-bar"></span>
         <div class="sec-title-text">
           <h3 v-if="title" class="sec-title">{{ title }}</h3>
           <p v-if="subtitle" class="sec-sub">{{ subtitle }}</p>
@@ -76,13 +75,6 @@ defineEmits(['retry'])
   align-items: center;
   gap: 8px;
   min-width: 0;
-}
-.accent-bar {
-  width: 3px;
-  height: 14px;
-  border-radius: 2px;
-  background: var(--accent);
-  flex-shrink: 0;
 }
 .sec-title-text {
   min-width: 0;

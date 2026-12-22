@@ -73,22 +73,25 @@ describe('PageHeader 说明框', () => {
     },
   })
 
-  it('按当前路由 name 自动渲染说明框', () => {
+  it('说明默认收起，点标题旁 ? 后按路由渲染说明框', async () => {
     const w = mount(PageHeader, {
       props: { title: '集中日志', desc: '检索日志' },
       global: { plugins: [routePlugin('logs')] },
     })
+    expect(w.find('.page-guide').exists()).toBe(false)
+    await w.find('.ph-guide-btn').trigger('click')
     const guide = w.find('.page-guide')
     expect(guide.exists()).toBe(true)
     expect(guide.text()).toContain('VictoriaLogs')
     expect(w.find('.ph-title').text()).toBe('集中日志')
   })
 
-  it('说明框标题与页头标题相同时不重复显示标题', () => {
+  it('说明框标题与页头标题相同时不重复显示标题', async () => {
     const w = mount(PageHeader, {
       props: { title: '系统概览', desc: '主机、中间件与告警的实时健康总览' },
       global: { plugins: [routePlugin('overview')] },
     })
+    await w.find('.ph-guide-btn').trigger('click')
     expect(w.find('.ph-title').text()).toBe('系统概览')
     expect(w.find('.page-guide .pg-title').exists()).toBe(false)
   })

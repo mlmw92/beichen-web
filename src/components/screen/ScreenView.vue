@@ -309,9 +309,9 @@ onUnmounted(() => {
 <style scoped>
 .screen-view {
   /* 大屏专用：深蓝 + 青蓝科技光 + 金黄数据高亮 */
-  --accent: #38bdf8;
-  --accent-dim: rgba(56, 189, 248, 0.14);
-  --accent-glow: rgba(56, 189, 248, 0.22);
+  --accent: #6b93c4;
+  --accent-dim: rgba(107, 147, 196, 0.14);
+  --accent-glow: rgba(107, 147, 196, 0.22);
   --warn: #f5c542;
   --warn-dim: rgba(245, 197, 66, 0.16);
   --warn-glow: rgba(245, 197, 66, 0.25);
@@ -345,10 +345,10 @@ onUnmounted(() => {
   padding: 8px 12px;
   color: var(--t1);
   background:
-    radial-gradient(1200px 520px at 50% -8%, rgba(56, 189, 248, 0.10), transparent 60%),
+    radial-gradient(1200px 520px at 50% -8%, rgba(107, 147, 196, 0.10), transparent 60%),
     radial-gradient(900px 420px at 10% 0%, rgba(245, 197, 66, 0.06), transparent 55%),
-    radial-gradient(900px 420px at 90% 0%, rgba(56, 189, 248, 0.06), transparent 55%),
-    radial-gradient(1000px 360px at 50% 110%, rgba(56, 189, 248, 0.05), transparent 55%),
+    radial-gradient(900px 420px at 90% 0%, rgba(107, 147, 196, 0.06), transparent 55%),
+    radial-gradient(1000px 360px at 50% 110%, rgba(107, 147, 196, 0.05), transparent 55%),
     linear-gradient(160deg, #040811 0%, #081426 55%, #040811 100%);
 }
 
@@ -358,8 +358,8 @@ onUnmounted(() => {
   inset: 0;
   pointer-events: none;
   background-image:
-    linear-gradient(rgba(56, 189, 248, 0.03) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(56, 189, 248, 0.03) 1px, transparent 1px);
+    linear-gradient(rgba(107, 147, 196, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(107, 147, 196, 0.03) 1px, transparent 1px);
   background-size: 44px 44px;
   z-index: 0;
 }
@@ -467,11 +467,11 @@ onUnmounted(() => {
   font-size: 32px;
   font-weight: 800;
   letter-spacing: 0.28em;
-  background: linear-gradient(180deg, #e8f1ff 0%, #38bdf8 60%, #0ea5e9 100%);
+  background: linear-gradient(180deg, #e8f1ff 0%, #6b93c4 60%, #5b84b8 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  filter: drop-shadow(0 0 18px rgba(56, 189, 248, 0.55));
+  filter: drop-shadow(0 0 18px rgba(107, 147, 196, 0.55));
 }
 
 .title-deco {
@@ -484,7 +484,7 @@ onUnmounted(() => {
 .td-line {
   width: 80px;
   height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(56, 189, 248, 0.7), transparent);
+  background: linear-gradient(90deg, transparent, rgba(107, 147, 196, 0.7), transparent);
 }
 
 .td-dot {
@@ -543,8 +543,8 @@ onUnmounted(() => {
   margin-top: 16px;
   padding: 10px 12px;
   border-radius: 8px;
-  background: rgba(56, 189, 248, 0.05);
-  border: 1px solid rgba(56, 189, 248, 0.15);
+  background: rgba(107, 147, 196, 0.05);
+  border: 1px solid rgba(107, 147, 196, 0.15);
 }
 
 .cfg-label {

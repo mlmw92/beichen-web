@@ -94,7 +94,7 @@ const bars = computed(() => [
 }
 .sh-hex svg { width: 100%; height: 100%; }
 .sh-hex-bg {
-  fill: rgba(56, 189, 248, 0.06);
+  fill: rgba(107, 147, 196, 0.06);
   stroke: rgba(255, 255, 255, 0.08);
   stroke-width: 1;
 }

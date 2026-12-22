@@ -317,7 +317,7 @@ onMounted(() => {
 .summary-line b { font-size: 15px; }
 .summary-line .warn b { color: var(--warn); }
 .ov-table :deep(.el-table__row) { cursor: pointer; }
-/* 此前写死 rgba(74,157,240,.14)（主题「极光蓝」的主色）：切到青绿/紫色主题后
+/* 此前写死 rgba(107,147,196,.14)（主题「极光蓝」的主色）：切到青绿/紫色主题后
    这里的标签底色不跟着变，与页面其它用令牌的元素割裂。 */
 .tag { font-size: 12px; padding: 1px 6px; border-radius: 3px; background: var(--accent-dim); }
 /* SectionCard 内再套 .filter-bar 会形成双层边框：这里去掉自带边框/底色/padding */

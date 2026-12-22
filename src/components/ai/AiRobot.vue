@@ -465,7 +465,7 @@ onBeforeUnmount(() => {
   margin-top: 0;
 }
 .ai-bubble-open {
-  border-color: var(--accent, #4a9df0);
+  border-color: var(--accent, #6b93c4);
   background: var(--accent-dim, rgba(74, 157, 240, 0.12));
   font-weight: 600;
 }

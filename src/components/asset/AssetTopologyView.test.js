@@ -27,12 +27,27 @@ vi.mock('../../api/asset', () => ({
 
 // 记录 echarts 实例（页面用的是 TopologyGraph，它内部会 init）
 let chart = null
-vi.mock('echarts', () => ({
+vi.mock('echarts/core', () => ({
+  use: vi.fn(),
+  registerMap: vi.fn(),
+  graphic: { LinearGradient: vi.fn() },
   init: vi.fn(() => {
     chart = { setOption: vi.fn(), on: vi.fn(), off: vi.fn(), dispose: vi.fn(), resize: vi.fn() }
     return chart
   }),
 }))
+// charts/echarts.js 已改按需引入（echarts/core + 子模块），mock 需同步覆盖
+vi.mock('echarts/charts', () => ({
+  LineChart: {}, BarChart: {}, PieChart: {}, GaugeChart: {},
+  EffectScatterChart: {}, LinesChart: {}, GraphChart: {}, MapChart: {},
+}))
+vi.mock('echarts/components', () => ({
+  GridComponent: {}, TooltipComponent: {}, LegendComponent: {}, TitleComponent: {},
+  DataZoomComponent: {}, GeoComponent: {},
+  MarkLineComponent: {}, MarkAreaComponent: {}, MarkPointComponent: {},
+}))
+vi.mock('echarts/renderers', () => ({ CanvasRenderer: {}, SVGRenderer: {} }))
+
 
 const routerPush = vi.fn()
 vi.mock('vue-router', () => ({
