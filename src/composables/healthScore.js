@@ -1,6 +1,6 @@
 // 系统健康度统一计算口径：首页概览与数据大屏共用。
 
-const PRESSURE_CONFIG = [
+export const PRESSURE_CONFIG = [
   { key: 'cpu', label: 'CPU', warnAt: 70, weight: 15 },
   { key: 'mem', label: '内存', warnAt: 80, weight: 12 },
   { key: 'disk', label: '磁盘', warnAt: 85, weight: 12 },

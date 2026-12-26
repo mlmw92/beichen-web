@@ -13,8 +13,11 @@ export function connectWS(topic, node, handlers = {}) {
   let ws = null
   let closed = false
   let retry = 0
+  let timer = null
 
   function open() {
+    if (closed) return
+    timer = null
     ws = new WebSocket(url)
     ws.onopen = () => {
       retry = 0
@@ -31,7 +34,7 @@ export function connectWS(topic, node, handlers = {}) {
       handlers.onStatus && handlers.onStatus('closed')
       if (!closed) {
         retry++
-        setTimeout(open, Math.min(1000 * retry, 8000))
+        timer = setTimeout(open, Math.min(1000 * retry, 8000))
       }
     }
     ws.onerror = () => {
@@ -43,6 +46,10 @@ export function connectWS(topic, node, handlers = {}) {
   return {
     close() {
       closed = true
+      if (timer) {
+        clearTimeout(timer)
+        timer = null
+      }
       ws && ws.close()
     },
   }

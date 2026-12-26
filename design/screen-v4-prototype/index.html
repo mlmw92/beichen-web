@@ -1,0 +1,70 @@
+<!doctype html>
+<!-- 北辰大屏双场景交互原型：?variant=overview / focus / duty 比较三种观看距离。所有数据为模拟数据。 -->
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>北辰 · 运维态势中心｜双场景设计稿</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="screen.css">
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 48 48" width="44" height="44" aria-hidden="true"><path fill="#85ceff" d="M24 0l5 18 17 6-17 5-5 19-6-19L1 24l17-6Z"/><path fill="#e0f7ff" d="M24 0v24L1 24l17-6Zm0 48V24l22 0-17 5Z"/><path stroke="#76bfff" fill="none" opacity=".65" d="M8 17A17 17 0 0 1 17 8m14 0a17 17 0 0 1 9 9M8 31a17 17 0 0 0 9 9m14 0a17 17 0 0 0 9-9"/></svg>
+      <b>北辰</b><i></i><h1>运维态势中心</h1>
+    </div>
+    <div class="tools">
+      <span class="demo">设计预览 · 模拟数据</span>
+      <time id="clock"></time>
+      <button id="play" aria-pressed="false" title="每 30 秒切换场景">▷ 轮播</button>
+      <button id="full" title="全屏展示" aria-label="全屏展示"><svg viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg></button>
+    </div>
+  </header>
+  <main>
+    <section id="summary" class="panel" aria-label="全域状态">
+      <button class="headline" data-node="db"><span class="signal">!</span><span><strong>数据库主机离线</strong><small>上海 · mysql-02　已持续 18 分钟</small></span><b>定位 ↗</b></button>
+      <div class="stat"><small>主机在线</small><strong>35<em> / 36</em></strong></div>
+      <div class="stat"><small>中间件在线</small><strong>63<em> / 65</em></strong></div>
+      <div class="stat"><small>入口请求量</small><strong>2,486<em> 次/秒</em></strong></div>
+      <div class="stat"><small>活跃告警</small><strong>3<em class="danger">　1 紧急</em></strong></div>
+    </section>
+    <section id="infra" class="panel list-panel">
+      <div class="title"><h2>主机分布</h2><small>在线 / 总数</small></div>
+      <div class="locations" id="locations"></div>
+    </section>
+    <section id="services" class="panel list-panel">
+      <div class="title"><h2>中间件监控</h2><small>在线 / 总数</small></div>
+      <div class="rows" id="middleware"></div>
+    </section>
+    <section id="scene" class="panel">
+      <div class="scene-tools">
+        <div class="tabs"><button id="topo" aria-pressed="true">运维拓扑</button><button id="earth" aria-pressed="false">数字地球</button></div>
+        <button id="reset" title="重置视角">↺ 复位</button>
+      </div>
+      <div id="viewport">
+        <canvas aria-label="可拖动旋转的三维场景，亦可直接选择节点按钮"></canvas>
+        <div id="marks"></div>
+      </div>
+      <div class="scene-foot"><span id="hint">拖动旋转 · 点击节点查看详情</span><button id="list">数据表 ↗</button></div>
+    </section>
+    <section id="alerts" class="panel list-panel">
+      <div class="title"><h2>待处理告警</h2><small>按级别排序</small></div>
+      <div class="rows" id="alarmRows"></div>
+    </section>
+    <section id="risks" class="panel list-panel">
+      <div class="title"><h2>资源压力</h2><div id="filters" class="filters"><button aria-pressed="true">CPU</button><button>内存</button><button>磁盘</button></div></div>
+      <div class="rows" id="ranking"></div>
+    </section>
+    <section id="trend" class="panel">
+      <div class="title"><h2>网络吞吐</h2><div class="legend"><span>入站</span><span>出站</span><small>近 1 小时 · Mbps</small></div><button id="table" aria-label="查看吞吐数据表" title="查看吞吐数据表">☷</button></div>
+      <div id="plot" tabindex="0" role="group" aria-label="入站和出站网络吞吐，方向键查看各时刻数值"><svg id="lines"></svg><output id="tooltip" hidden></output></div>
+    </section>
+    <section id="events" class="panel"><div class="title"><h2>事件时间线</h2><small>近 1 小时</small></div><div id="log"></div></section>
+  </main>
+  <footer><span class="state" id="state">●　模拟回放</span><span id="ticker"></span><span>北辰　/　场景预览</span></footer>
+  <nav class="switcher" aria-label="切换设计稿布局"><button id="prev" aria-label="上一个布局">←</button><span id="layoutName"></span><button id="next" aria-label="下一个布局">→</button></nav>
+  <dialog id="detail" aria-labelledby="detailTitle"><div class="title"><h2 id="detailTitle"></h2><button id="close" aria-label="关闭详情">×</button></div><div id="info"></div></dialog>
+  <script src="land.js"></script><script src="scene.js"></script><script src="screen.js"></script>
+</body>
+</html>

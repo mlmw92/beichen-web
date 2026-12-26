@@ -36,6 +36,9 @@
         </div>
       </div>
     </div>
+    <template v-if="$slots.footer" #footer>
+      <slot name="footer" />
+    </template>
   </el-dialog>
 </template>
 

@@ -13,19 +13,20 @@
 </template>
 
 <script setup>
-import { ref, watch, onMounted, onUnmounted } from 'vue'
+import { ref, nextTick, watch, onMounted, onUnmounted } from 'vue'
 import { initChart, mapGeoOption } from '../../charts/echarts'
 import { registerMaps } from '../../charts/geoData'
 
 const props = defineProps({
   scope: { type: String, default: 'cn' },
   data: { type: Object, default: () => null },
+  // 所在舞台是否可见（v-show 隐藏时容器宽高为 0，不能 resize 或 setOption）
+  active: { type: Boolean, default: true },
 })
 const emit = defineEmits(['update:scope'])
 
 const mapChart = ref(null)
 let chart = null
-let ro = null
 
 const hasData = ref(false)
 
@@ -54,7 +55,7 @@ function toGeo(d) {
 }
 
 function render() {
-  if (!chart) return
+  if (!chart || !props.active) return
   const d = props.data
   const pts = (d?.points || []).filter(isValidPoint)
   hasData.value = !!(d && (pts.length || d.lines?.length || d.deployPoints?.length))
@@ -66,21 +67,34 @@ function change(s) {
   emit('update:scope', s)
 }
 
-onMounted(() => {
-  registerMaps()
+let disposed = false
+
+onMounted(async () => {
+  // GeoJSON 通过动态 import 异步注册：必须等注册完成后再 initChart + setOption，
+  // 否则首屏接口数据先于地图就绪返回时 setOption 找不到地图，后续数据不变就会一直空白。
+  try {
+    await registerMaps()
+  } catch {
+    // 地图文件加载失败仍继续尝试初始化，由 ECharts 自身兜底，不阻断其它面板
+  }
+  if (disposed || !mapChart.value) return
+  // 尺寸自适应统一交给 initChart 内置的带「宽高 > 0」保护的 ResizeObserver，
+  // 不再重复注册裸 chart.resize()，避免 v-show 隐藏时把画布 resize 成 0×0 触发 drawImage 异常
   chart = initChart(mapChart.value)
   render()
-  ro = new ResizeObserver(() => chart && chart.resize())
-  ro.observe(mapChart.value)
 })
 onUnmounted(() => {
-  ro && ro.disconnect()
+  disposed = true
   chart && chart.dispose()
   chart = null
 })
 
 watch(() => props.data, render, { deep: false })
 watch(() => props.scope, render)
+// 重新可见时先恢复画布尺寸再补渲染
+watch(() => props.active, (val) => {
+  if (val && chart) nextTick(() => { chart.resize(); render() })
+})
 </script>
 
 <style scoped>

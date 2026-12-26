@@ -18,6 +18,7 @@ export default defineConfig({
         manualChunks: {
           'vendor-element': ['element-plus'],
           'vendor-echarts': ['echarts/core', 'echarts/charts', 'echarts/components', 'echarts/renderers', 'vue-echarts'],
+          'vendor-three': ['three'],
         },
       },
     },
