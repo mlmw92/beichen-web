@@ -29,6 +29,17 @@ function mountSidebar() {
   })
 }
 
+describe('侧栏版本', () => {
+  it('只展示服务端运行版本，请求完成前不显示构建版本', async () => {
+    http.get.mockResolvedValue({ server: '1.0.0', agent: '2.0.0' })
+    const w = mountSidebar()
+    expect(w.get('.ver-val').text()).toBe('-')
+    await flushPromises()
+    expect(w.get('.ver-val').text()).toBe('1.0.0')
+    w.unmount()
+  })
+})
+
 describe('侧栏菜单高亮', () => {
   beforeEach(() => {
     vi.clearAllMocks()

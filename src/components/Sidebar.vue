@@ -132,7 +132,6 @@ import { usePinnedPages } from '../composables/usePinnedPages'
 import http from '../api/http'
 import { useBrand } from '../composables/useBrand'
 import { useAuth } from '../composables/useAuth'
-import { WEB_VERSION } from '../version'
 
 const props = defineProps({
   collapsed: Boolean,
@@ -156,8 +155,8 @@ const pinnedItems = computed(() =>
     .filter((i) => i && modules.isVisible(i.key, pageDomain[i.key] || '') && (!i.perm || auth.can(i.perm))),
 )
 
-const serverVersion = ref(WEB_VERSION) // 初始用构建内嵌版本，加载后覆盖为 Server 实际运行版本
-
+// 只展示后端实际运行版本，加载中或请求失败时使用占位符。
+const serverVersion = ref('-')
 
 // 按当前用户权限与模块开关过滤可见的菜单项
 // （前端隐藏仅为体验，真正鉴权以服务端为准）。

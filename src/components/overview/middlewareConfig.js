@@ -1,4 +1,4 @@
-// 首页中间件概览区块配置：10 种中间件类型（与「中间件监控」的 Tab 一一对应）
+// 首页中间件概览区块配置：15 种内置类型（与「中间件监控」的 Tab 一一对应）
 // 每种类型定义：key、展示名、图标、跳转 tab、TopN 主指标、辅助指标、聚合接口
 import redisIcon from '../../assets/img/redis.svg'
 import mysqlIcon from '../../assets/img/mysql.svg'
@@ -10,6 +10,11 @@ import rocketmqIcon from '../../assets/img/rocketMQ.svg'
 import k8sIcon from '../../assets/img/kubernetes.svg'
 import mongodbIcon from '../../assets/img/mongoDB.svg'
 import fastdfsIcon from '../../assets/img/fastdfs.svg'
+import rabbitmqIcon from '../../assets/img/rabbitmq.svg'
+import elasticsearchIcon from '../../assets/img/elasticsearch.svg'
+import clickhouseIcon from '../../assets/img/clickhouse.svg'
+import nacosIcon from '../../assets/img/nacos.svg'
+import zookeeperIcon from '../../assets/img/zookeeper.svg'
 
 // instMetric 读取实例上的一个指标值：优先 metrics 数组，回退扁平字段。
 //
@@ -32,7 +37,7 @@ export const middlewareTypes = [
     topKey: 'usedMemory',
     topLabel: '内存占用',
     fmt: 'bytes',
-    subKey: 'connectedClients',
+    subKey: 'clients',
     subLabel: '连接数',
     subFmt: 'num0',
   },
@@ -153,4 +158,12 @@ export const middlewareTypes = [
     subLabel: '在线Storage',
     subFmt: 'num0',
   },
+  // 轻采集使用实例快照中的扁平字段；Nacos 只上报在线状态。
+  ...[
+    { key: 'rabbitmq', label: 'RabbitMQ', icon: rabbitmqIcon, topKey: 'messages' },
+    { key: 'elasticsearch', label: 'Elasticsearch', icon: elasticsearchIcon, topKey: 'unassignedShards' },
+    { key: 'clickhouse', label: 'ClickHouse', icon: clickhouseIcon, topKey: 'queriesRunning' },
+    { key: 'nacos', label: 'Nacos', icon: nacosIcon },
+    { key: 'zookeeper', label: 'ZooKeeper', icon: zookeeperIcon, topKey: 'outstandingRequests' },
+  ].map(t => ({ ...t, tab: t.key, endpoint: `/api/v1/middleware/${t.key}/instances`, fmt: 'num0' })),
 ]

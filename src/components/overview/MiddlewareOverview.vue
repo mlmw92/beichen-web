@@ -23,19 +23,19 @@
           <!-- 模板派生类型若未提供图标则不渲染，避免出现坏图 -->
           <img v-if="s.icon" class="mw-icon" :src="s.icon" :alt="s.label" />
           <span class="mw-name">{{ s.label }}</span>
-          <span v-if="s.total > 0" class="mw-total">{{ s.total }}</span>
+          <span v-if="s.total > 0" class="mw-total">{{ onlineOnly ? s.online : s.total }}</span>
           <span v-else class="mw-badge">未配置</span>
         </div>
 
         <div v-if="s.total > 0" class="mw-body">
-          <div class="mw-donut" :style="donutStyle(s)">
+          <div v-if="!onlineOnly" class="mw-donut" :style="donutStyle(s)">
             <div class="mw-donut-inner">
               <span class="mw-online">{{ s.online }}</span>
               <span class="mw-donut-label">在线</span>
             </div>
           </div>
           <div class="mw-meta">
-            <div class="mw-stat">
+            <div v-if="!onlineOnly" class="mw-stat">
               <span class="mw-stat-val off" v-if="s.offline">{{ s.offline }}</span>
               <span class="mw-stat-val ok" v-else>0</span>
               <span class="mw-stat-label">离线/异常</span>
@@ -67,6 +67,8 @@ import { useRouter } from 'vue-router'
 
 const props = defineProps({
   summaries: { type: Array, default: () => [] },
+  // 概览「正常项」只显示在线数量和在线实例，不重复显示离线统计。
+  onlineOnly: Boolean,
   // 数据未到达时为 true：此时 summaries 里每个类型都是 total=0，
   // 不加这个标志就会把「尚未配置监控」当成真实结论先显示一遍。
   loading: { type: Boolean, default: false },

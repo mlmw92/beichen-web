@@ -25,7 +25,7 @@ const loaded = ref(false)
 // 说「没有待办」是在撒谎
 const allClear = computed(
   () => loaded.value && errors.value.length === 0 &&
-    todos.value.every((t) => !t.available || t.count === 0),
+    todos.value.length > 0 && todos.value.every((t) => t.available && t.count === 0),
 )
 
 function labelOf(kind) {
@@ -35,17 +35,25 @@ function linkOf(kind) {
   return kind === 'alert' ? '/alerts' : '/approvals'
 }
 
-onMounted(async () => {
+// 概览重试和定时刷新复用同一入口，慢请求未结束时不重复请求。
+let loading = false
+async function reload() {
+  if (loading) return
+  loading = true
   try {
     const data = await http.get('/api/v1/workbench/summary')
     todos.value = data.todos || []
     errors.value = data.errors || []
   } catch (e) {
+    todos.value = []
     errors.value = [{ kind: 'summary', message: '待办加载失败' }]
   } finally {
     loaded.value = true
+    loading = false
   }
-})
+}
+onMounted(reload)
+defineExpose({ reload })
 </script>
 
 <style scoped>

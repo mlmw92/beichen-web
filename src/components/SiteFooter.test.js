@@ -1,22 +1,20 @@
-// PS-29 页脚：删死代码（links/icp 永不生效）+ 补版本号（运维截图问"这是哪版"时看得到）。
+// 页脚只展示品牌和自定义文案，运行版本由侧栏统一展示。
 import { describe, it, expect, beforeEach } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { useBrand } from '../composables/useBrand'
 import SiteFooter from './SiteFooter.vue'
-import { WEB_VERSION } from '../version'
 
 describe('站点页脚', () => {
   const { brand } = useBrand()
 
   beforeEach(() => {
-    brand.name = '英招'
+    brand.name = '北辰'
     brand.footer = ''
   })
 
-  it('展示品牌名与构建版本号', () => {
+  it('默认只展示品牌名，不附加前端构建版本', () => {
     const w = mount(SiteFooter)
-    expect(w.find('.site-footer__name').text()).toBe('英招')
-    expect(w.find('.site-footer__ver').text()).toBe(`v${WEB_VERSION}`)
+    expect(w.text()).toBe('北辰')
     w.unmount()
   })
 

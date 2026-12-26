@@ -4,7 +4,7 @@
 // 声明化之后是 metrics 数组（{ key, value }）。首页必须两种都读得出来，
 // 否则改造一类中间件就静默丢掉它的一张卡片。
 import { describe, it, expect } from 'vitest'
-import { instMetric } from './middlewareConfig'
+import { instMetric, middlewareTypes } from './middlewareConfig'
 
 describe('instMetric 实例指标取值', () => {
   it('优先按 key 从 metrics 数组取', () => {
@@ -19,5 +19,13 @@ describe('instMetric 实例指标取值', () => {
   it('取不到时返回 undefined，由调用方决定展示什么', () => {
     expect(instMetric({ metrics: [] }, 'nope')).toBeUndefined()
     expect(instMetric({}, '')).toBeUndefined()
+  })
+
+  it('Redis 主辅指标 topKey/subKey 均能从实例接口字段取到值', () => {
+    // 与后端 Redis 实例契约一致：usedMemory 与 clients 扁平字段（或由时序指标组装）。
+    const row = { instance: '127.0.0.1:6379', up: true, usedMemory: 1073741824, clients: 12 }
+    const cfg = middlewareTypes.find(t => t.key === 'redis')
+    expect(instMetric(row, cfg.topKey)).toBe(1073741824)
+    expect(instMetric(row, cfg.subKey)).toBe(12)
   })
 })

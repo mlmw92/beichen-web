@@ -30,7 +30,9 @@ async function request(path, opts) {
     } catch (e) {
       /* 非 JSON 响应体，保留状态码文案 */
     }
-    throw new Error(msg)
+    const err = new Error(msg)
+    err.status = r.status // 供调用方区分 403 无权限与 5xx 服务端故障（部分 403 文案是「无权访问」）
+    throw err
   }
   return r.json()
 }

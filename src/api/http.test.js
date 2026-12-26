@@ -95,3 +95,12 @@ describe('http 请求封装', () => {
     expect(fetchMock.mock.calls[0][0]).toBe('/api/v1/metrics/active?category=cpu&node=web-01')
   })
 })
+
+describe('http 错误对象携带 HTTP 状态码', () => {
+  it('非 2xx 抛出的 Error 带有 status 属性，便于区分 403 权限不足与普通失败', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(403, { error: '无权访问该节点' }))
+    vi.stubGlobal('fetch', fetchMock)
+    await expect(api.get('/api/v1/nodes')).rejects.toMatchObject({ message: '无权访问该节点', status: 403 })
+    vi.unstubAllGlobals()
+  })
+})

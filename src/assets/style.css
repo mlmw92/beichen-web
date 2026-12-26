@@ -1,6 +1,6 @@
 /* =========================================================
  * 主题系统：深色（默认）/ 浅色双版，低饱和钢蓝强调色
- * 通过 body[data-theme="dark"|"light"] 切换；旧 a/b/c 由 utils/theme.js
+ * 通过 html 和 body 的 data-theme 同步切换；旧 a/b/c 由 utils/theme.js
  * 在启动时迁移为 dark。颜色只表达状态：红/琥珀/绿给告警与健康，
  * 钢蓝只给选中、链接、图表主线与指示。
  * ========================================================= */
@@ -70,6 +70,8 @@ body[data-theme="dark"] {
   --chart-indigo: #7186a8;
 }
 
+/* body 高度为一屏，长页面滚动后露出的根画布也必须使用浅色令牌。 */
+:root[data-theme="light"],
 body[data-theme="light"] {
   --s0: #f4f6f9;
   --s1: #ffffff;

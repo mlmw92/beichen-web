@@ -33,6 +33,17 @@ describe('WorkbenchTodos', () => {
     expect(w.text()).toContain('无权限')
   })
 
+  it('部分待办无权查看时不能断言所有待办已清空', async () => {
+    http.get.mockResolvedValue({ todos: [
+      { kind: 'alert', available: true, count: 0 },
+      { kind: 'approval', available: false, count: 0 },
+    ] })
+    const w = mount(WorkbenchTodos, { global })
+    await flushPromises()
+    expect(w.text()).toContain('无权限')
+    expect(w.find('.wb-empty').exists()).toBe(false)
+  })
+
   it('没有待办时显示明确空态', async () => {
     http.get.mockResolvedValue({
       todos: [

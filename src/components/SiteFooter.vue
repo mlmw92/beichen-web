@@ -1,10 +1,7 @@
 <template>
   <footer class="site-footer">
     <div class="site-footer__inner">
-      <div class="site-footer__brand">
-        <span class="site-footer__name">{{ brandName }}</span>
-        <span class="site-footer__ver" :title="`前端构建版本 ${version}`">v{{ version }}</span>
-      </div>
+      <span class="site-footer__name">{{ brandName }}</span>
       <div v-if="footerText" class="site-footer__meta">{{ footerText }}</div>
     </div>
   </footer>
@@ -13,12 +10,9 @@
 <script setup>
 import { computed } from 'vue'
 import { useBrand } from '../composables/useBrand'
-import { WEB_VERSION } from '../version'
 
 const { brand } = useBrand()
 const brandName = computed(() => brand.name || '北辰')
-// 版本号来自 build 生成的 src/version.js（与 server/agent 经 ldflags 注入的版本同源）
-const version = WEB_VERSION
 const footerText = computed(() => brand.footer || '')
 </script>
 
@@ -43,26 +37,14 @@ const footerText = computed(() => brand.footer || '')
   min-width: 0;
 }
 
-.site-footer__brand {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
 .site-footer__name {
+  min-width: 0;
   color: var(--t2);
   font-weight: 600;
   letter-spacing: 0.02em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.site-footer__ver {
-  font-family: var(--mono);
-  color: var(--t3);
-  white-space: nowrap;
 }
 
 .site-footer__meta {

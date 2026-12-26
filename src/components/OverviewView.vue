@@ -14,13 +14,13 @@
 
     <!-- 状态一行：有没有事、先处理谁，一行说清 -->
     <div class="ov-status card">
-      <span class="led" :class="statusTone"></span>
-      <span class="ov-status-text">{{ statusText }}</span>
+      <span class="led" :class="status.tone"></span>
+      <span class="ov-status-text">{{ status.text }}</span>
       <span class="ov-status-meta mono">
-        主机 {{ health.online }}/{{ health.total }} 在线 · 告警 {{ alertsAll.length }} 条未恢复
+        主机 {{ hostUnknown ? '-' : `${health.online}/${health.total}` }} 在线 · 告警 {{ alertUnknown ? '-' : alertsAll.length }} 条未恢复
         <template v-if="updatedAt"> · 更新 {{ updatedAt }}</template>
       </span>
-      <WorkbenchTodos class="ov-todos" />
+      <WorkbenchTodos ref="workbench" class="ov-todos" />
     </div>
 
     <!-- 仪器读数条：分段刻度，不做大数字卡 -->
@@ -67,6 +67,7 @@
             </tr>
           </tbody>
         </table>
+        <div v-else-if="alertUnknown" class="ov-empty">{{ initialLoading ? '正在加载告警' : '告警数据不可用' }}</div>
         <div v-else class="ov-empty"><span class="led ok"></span> 当前无未恢复告警</div>
         <div v-if="alertsAll.length > sortedAlerts.length" class="ov-foot">
           仅显示前 {{ sortedAlerts.length }} 条，共 {{ alertsAll.length }} 条
@@ -94,7 +95,13 @@
             </tr>
           </tbody>
         </table>
+        <div v-else-if="initialLoading" class="ov-empty">正在加载主机与中间件</div>
+        <div v-else-if="objectsIncomplete" class="ov-empty">数据不完整，无法确认是否异常</div>
+        <div v-else-if="!health.total && !mwTotal" class="ov-empty">暂无主机与中间件数据</div>
         <div v-else class="ov-empty"><span class="led ok"></span> 主机与中间件无异常</div>
+        <div v-if="allAbnormalRows.length > abnormalRows.length" class="ov-foot">
+          仅显示前 {{ abnormalRows.length }} 条，共 {{ allAbnormalRows.length }} 条
+        </div>
       </section>
     </div>
 
@@ -132,20 +139,20 @@
         <span class="ov-more">{{ normalOpen ? '收起' : '展开' }}</span>
       </button>
       <div v-if="normalOpen" class="ov-normal-body">
-        <HostOverview :grouped-hosts="groupedHosts" />
-        <MiddlewareOverview :summaries="mwSummaries" :loading="loading" />
+        <HostOverview v-if="groupedHosts.length" :grouped-hosts="groupedHosts" />
+        <MiddlewareOverview v-if="onlineSummaries.length" :summaries="onlineSummaries" online-only />
+        <div v-if="!groupedHosts.length && !onlineSummaries.length" class="ov-empty">暂无可确认的正常项</div>
       </div>
     </section>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, onActivated, onDeactivated } from 'vue'
 import { useRouter } from 'vue-router'
 import { RefreshRight } from '@element-plus/icons-vue'
 import http from '../api/http'
 import { middlewareTypes, instMetric } from './overview/middlewareConfig'
-import templateIcon from '../assets/img/template.svg'
 import { formatMetric } from './overview/format'
 import { calculateSystemHealth } from '../composables/healthScore'
 
@@ -156,49 +163,55 @@ import WorkbenchTodos from './overview/WorkbenchTodos.vue'
 
 const router = useRouter()
 const loading = ref(false)
-const loadError = ref('')
+const failed = ref({})
+const loadError = computed(() => {
+  const labels = Object.values(failed.value)
+  return labels.length ? `${labels.join('、')} 加载失败` : ''
+})
+const mwIncomplete = computed(() => Object.keys(failed.value).some(key => key.startsWith('mw:')))
+const objectsIncomplete = computed(() => failed.value.nodes || failed.value.metrics || mwIncomplete.value)
 const nodes = ref([])
 const alertsAll = ref([])
 const latest = ref({ metrics: {} })
 const mwData = ref({})
-const dynamicMw = ref([])
 const updatedAt = ref('')
 const normalOpen = ref(false)
+const workbench = ref(null)
 
 async function loadAll() {
+  if (loading.value) return
+  // 首次挂载由待办组件自行加载，之后跟随概览刷新。
+  if (updatedAt.value) workbench.value?.reload()
   loading.value = true
-  const failed = []
-  const get = (url, label) =>
-    http.get(url).then((r) => r || {}).catch(() => { failed.push(label); return {} })
+  const errors = {}
+  // 每次刷新独立记录失败来源，避免把请求失败后的空列表解释为一切正常。
+  const get = (url, key, label) => http.get(url).catch(() => {
+    errors[key] = label
+    return {}
+  })
   try {
-    const [nRes, aRes, lRes, ...mw] = await Promise.all([
-      get('/api/v1/nodes', '主机列表'),
-      get('/api/v1/alerts?state=active', '活跃告警'),
-      get('/api/v1/nodes/latest', '最新指标'),
-      ...middlewareTypes.map((t) => get(t.endpoint, t.label)),
+    const [nRes, aRes, lRes, ov] = await Promise.all([
+      get('/api/v1/nodes', 'nodes', '主机列表'),
+      get('/api/v1/alerts?state=active', 'alerts', '活跃告警'),
+      get('/api/v1/nodes/latest', 'metrics', '最新指标'),
+      get('/api/v1/middleware/overview', 'mw:overview', '中间件总览'),
     ])
+    // Java 总览只为有实例的类型返回 counts。K8s 另有来自时序库和配置清单的集群。
+    const types = middlewareTypes.filter(t => !ov.counts || ov.counts[t.key] > 0 || t.key === 'k8s')
+    const mw = await Promise.all(types.map(t => get(t.endpoint, `mw:${t.key}`, t.label)))
+    const map = {}
+    types.forEach((t, i) => {
+      const r = mw[i] || {}
+      const list = Array.isArray(r) ? r : r.instances ?? r.containers ?? r.clusters
+      map[t.key] = Array.isArray(list) ? list : []
+      if (ov.counts?.[t.key] > 0 && !map[t.key].length && t.key !== 'k8s') errors[`mw:${t.key}`] = t.label
+    })
+    // 同一次采样的数据一起生效，不混用前后两次的异常数。
     nodes.value = nRes.nodes || []
     alertsAll.value = aRes.alerts || []
-    latest.value = lRes || { metrics: {} }
-    try {
-      const ov = await http.get('/api/v1/middleware/overview')
-      dynamicMw.value = (ov.types || []).filter((t) => t.kind === 'template')
-    } catch (e) {
-      dynamicMw.value = []
-      failed.push('中间件总览')
-    }
-    const map = {}
-    middlewareTypes.forEach((t, i) => {
-      const r = mw[i] || {}
-      let arr = []
-      if (Array.isArray(r.instances)) arr = r.instances
-      else if (Array.isArray(r.containers)) arr = r.containers
-      else if (Array.isArray(r.clusters)) arr = r.clusters
-      else if (Array.isArray(r)) arr = r
-      map[t.key] = arr
-    })
+    latest.value = lRes
     mwData.value = map
-    loadError.value = failed.length ? `${failed.join('、')} 加载失败` : ''
+    failed.value = errors
     const d = new Date()
     updatedAt.value = [d.getHours(), d.getMinutes(), d.getSeconds()]
       .map((n) => String(n).padStart(2, '0')).join(':')
@@ -223,8 +236,8 @@ const sortedNodes = computed(() =>
   })
 )
 const groupedHosts = computed(() => {
-  const map = {}; const order = []
-  sortedNodes.value.forEach((n) => {
+  const map = Object.create(null); const order = []
+  hostState.value.normal.forEach((n) => {
     const g = n.group && n.group.trim() ? n.group : '未分组'
     if (!map[g]) { map[g] = []; order.push(g) }
     map[g].push({ ...n, metrics: latestMap.value[n.hostname] || {} })
@@ -233,8 +246,9 @@ const groupedHosts = computed(() => {
   return order.map((g) => ({ group: g, hosts: map[g] }))
 })
 
+// 只汇总 15 类内置中间件：Java 后端无采集项模板派生中间件，/middleware/overview 仅返回 { counts }。
 const mwSummaries = computed(() => {
-  const builtin = middlewareTypes.map((t) => {
+  return middlewareTypes.map((t) => {
     const inst = mwData.value[t.key] || []
     const online = inst.filter((i) => i.up).length
     const top = [...inst.filter((i) => i.up)]
@@ -247,42 +261,48 @@ const mwSummaries = computed(() => {
       }))
     return { ...t, total: inst.length, online, offline: inst.length - online, topN: top }
   })
-  const dynamic = dynamicMw.value.map((t) => ({
-    key: t.type, label: t.label, icon: templateIcon, tab: t.type,
-    total: t.total, online: t.up, offline: t.down,
-    topN: (t.summary || []).slice(0, 3).map((s) => ({
-      label: s.label, valueText: `${s.value}${s.unit ? ' ' + s.unit : ''}`, subText: '',
-    })),
-    emptyTitle: '已配置但无数据',
-    emptySub: '检查生效分组与目标可达性，或点开「采集项模板」查看',
-  }))
-  return builtin.concat(dynamic)
 })
 
-// 状态一行
-const critCount = computed(() => alertsAll.value.filter((a) => (a.severity || '').toLowerCase() === 'critical').length)
-const warnCount = computed(() => alertsAll.value.filter((a) => (a.severity || '').toLowerCase() === 'warning').length)
-const statusTone = computed(() => (critCount.value ? 'danger' : warnCount.value || health.value.offline ? 'warn' : 'ok'))
-const statusText = computed(() => {
-  if (!nodes.value.length && !alertsAll.value.length) return '暂无数据（后端未连接或尚未纳管主机）'
-  if (critCount.value) return `${critCount.value} 条紧急告警未恢复，先处理紧急项`
-  if (warnCount.value) return `${warnCount.value} 条警告告警未恢复`
-  if (health.value.offline) return `${health.value.offline} 台主机离线`
-  return '系统正常，无未恢复告警'
+// 状态灯和文案共用同一判断，优先报告紧急告警，不能用告警数代替对象健康状态。
+const critCount = computed(() => health.value.criticalAlerts)
+const warnCount = computed(() => health.value.warningAlerts)
+const status = computed(() => {
+  if (critCount.value) return { tone: 'danger', text: `${critCount.value} 条紧急告警未恢复，先处理紧急项` }
+  if (warnCount.value) return { tone: 'warn', text: `${warnCount.value} 条警告告警未恢复` }
+  if (health.value.offline) return { tone: 'warn', text: `${health.value.offline} 台主机离线` }
+  if (mwOffline.value) return { tone: 'warn', text: `${mwOffline.value} 个中间件实例异常` }
+  if (hostState.value.overLimit) return { tone: 'warn', text: `${hostState.value.overLimit} 台主机资源超阈值` }
+  if (alertsAll.value.length) return { tone: 'off', text: `${alertsAll.value.length} 条告警未恢复` }
+  if (loadError.value) return { tone: 'warn', text: '数据不完整，请检查加载失败的项目' }
+  if (hostState.value.missing) return { tone: 'warn', text: `${hostState.value.missing} 台主机指标缺失` }
+  if (initialLoading.value) return { tone: 'off', text: '正在加载概览' }
+  if (!health.value.total && !mwTotal.value) return { tone: 'off', text: '暂无数据（后端未连接或尚未纳管主机）' }
+  return { tone: 'ok', text: '系统正常，无未恢复告警' }
 })
 
 // 读数条
 const mwOffline = computed(() => mwSummaries.value.reduce((s, m) => s + (m.offline || 0), 0))
 const mwTotal = computed(() => mwSummaries.value.reduce((s, m) => s + (m.total || 0), 0))
+const initialLoading = computed(() => !updatedAt.value)
+const hostUnknown = computed(() => initialLoading.value || !!failed.value.nodes)
+const alertUnknown = computed(() => initialLoading.value || !!failed.value.alerts)
 const readouts = computed(() => {
   const h = health.value
   const seg = (ratio) => Math.max(0, Math.min(10, Math.round(ratio * 10)))
+  const unknown = (label, sub = '数据不完整') => ({ label, sub: initialLoading.value ? '加载中' : sub, value: '-', segs: 0, tone: 'off' })
+  const noHosts = !h.total && !failed.value.nodes
   return [
-    { label: '健康度', value: String(Math.round(h.score)), sub: h.statusText, segs: seg(h.score / 100), tone: h.rank === 'bad' ? 'danger' : h.rank === 'warn' ? 'warn' : 'ok' },
-    { label: '主机在线', value: `${h.online}/${h.total}`, sub: h.offline ? `${h.offline} 台离线` : '全部在线', segs: seg(h.total ? h.online / h.total : 0), tone: h.offline ? 'warn' : 'ok' },
-    { label: '未恢复告警', value: String(alertsAll.value.length), sub: `紧急 ${critCount.value} · 警告 ${warnCount.value}`, segs: seg(Math.min(1, alertsAll.value.length / 10)), tone: critCount.value ? 'danger' : warnCount.value ? 'warn' : 'ok' },
-    { label: '中间件异常', value: String(mwOffline.value), sub: `共 ${mwTotal.value} 个实例`, segs: seg(mwTotal.value ? mwOffline.value / mwTotal.value : 0), tone: mwOffline.value ? 'warn' : 'ok' },
-    { label: '离线主机', value: String(h.offline), sub: h.offline ? '见异常表' : '无', segs: seg(h.total ? h.offline / h.total : 0), tone: h.offline ? 'danger' : 'ok' },
+    noHosts || failed.value.nodes || failed.value.metrics || alertUnknown.value || hostState.value.missing
+      ? unknown('健康度', noHosts ? '无主机数据' : undefined)
+      : { label: '健康度', value: String(Math.round(h.score)), sub: h.statusText, segs: seg(h.score / 100), tone: h.rank === 'bad' ? 'danger' : h.rank === 'warn' ? 'warn' : 'ok' },
+    hostUnknown.value || noHosts ? unknown('主机在线', noHosts ? '无主机数据' : undefined)
+      : { label: '主机在线', value: `${h.online}/${h.total}`, sub: h.offline ? `${h.offline} 台离线` : '全部在线', segs: seg(h.online / h.total), tone: h.offline ? 'warn' : 'ok' },
+    alertUnknown.value ? unknown('未恢复告警')
+      : { label: '未恢复告警', value: String(alertsAll.value.length), sub: `紧急 ${critCount.value} · 警告 ${warnCount.value}`, segs: seg(alertsAll.value.length / 10), tone: critCount.value ? 'danger' : warnCount.value ? 'warn' : alertsAll.value.length ? 'off' : 'ok' },
+    initialLoading.value || mwIncomplete.value ? unknown('中间件异常', mwOffline.value ? `已知 ${mwOffline.value} 个异常` : undefined)
+      : { label: '中间件异常', value: String(mwOffline.value), sub: `共 ${mwTotal.value} 个实例`, segs: seg(mwTotal.value ? mwOffline.value / mwTotal.value : 0), tone: mwOffline.value ? 'warn' : 'ok' },
+    hostUnknown.value || noHosts ? unknown('离线主机', noHosts ? '无主机数据' : undefined)
+      : { label: '离线主机', value: String(h.offline), sub: h.offline ? '见异常表' : '无', segs: seg(h.offline / h.total), tone: h.offline ? 'danger' : 'ok' },
   ]
 })
 
@@ -327,28 +347,43 @@ function openAlert(a) {
   router.push({ path: '/alerts', query })
 }
 
-// 异常主机与中间件（阈值与 HostOverview 一致：CPU 70 / 内存 80 / 磁盘 85）
-const TH = { cpu: 70, mem: 80, disk: 85 }
-const abnormalRows = computed(() => {
+// 全量主机只分类一次。复用健康度的阈值，每台主机只展示超出阈值最多的一项。
+const hostState = computed(() => {
   const rows = []
-  sortedNodes.value.forEach((n) => {
-    const m = latestMap.value[n.hostname] || {}
+  const normal = []
+  let overLimit = 0
+  let missing = 0
+  for (const n of sortedNodes.value) {
+    const name = n.displayName || n.hostname
     if (n.status !== 'online') {
-      rows.push({ name: n.displayName || n.hostname, kind: '主机', problem: '离线', value: n.ip || '-', tone: 'danger', to: '/hosts' })
-      return
+      rows.push({ name, kind: '主机', problem: '离线', value: n.ip || '-', tone: 'danger', to: '/hosts' })
+      continue
     }
-    const hits = [['cpu', 'CPU'], ['mem', '内存'], ['disk', '磁盘']]
-      .filter(([k]) => typeof m[k] === 'number' && m[k] >= TH[k])
-      .sort((a, b) => m[b[0]] - TH[b[0]] - (m[a[0]] - TH[a[0]]))
-    if (hits.length) {
-      const [k, label] = hits[0]
-      rows.push({
-        name: n.displayName || n.hostname, kind: '主机',
-        problem: `${label} 过高`, value: `${m[k].toFixed(1)}%`,
-        tone: m[k] >= TH[k] + 15 ? 'danger' : 'warn', to: '/hosts',
-      })
+    const m = latestMap.value[n.hostname] || {}
+    if (!health.value.pressure.some(({ key }) => Number.isFinite(m[key]))) {
+      missing++
+      if (!failed.value.metrics) {
+        rows.push({ name, kind: '主机', problem: '指标缺失', value: '-', tone: 'off', to: '/hosts' })
+      }
+      continue
     }
-  })
+    const hit = health.value.pressure
+      .filter(({ key, warnAt }) => Number.isFinite(m[key]) && m[key] >= warnAt)
+      .sort((a, b) => (m[b.key] - b.warnAt) - (m[a.key] - a.warnAt))[0]
+    if (!hit) {
+      normal.push(n)
+      continue
+    }
+    overLimit++
+    rows.push({
+      name, kind: '主机', problem: `${hit.label} 过高`, value: `${m[hit.key].toFixed(1)}%`,
+      tone: m[hit.key] >= hit.warnAt + 15 ? 'danger' : 'warn', to: '/hosts',
+    })
+  }
+  return { rows, normal, overLimit, missing }
+})
+const allAbnormalRows = computed(() => {
+  const rows = [...hostState.value.rows]
   mwSummaries.value.forEach((m) => {
     if (m.offline > 0) {
       rows.push({
@@ -357,10 +392,14 @@ const abnormalRows = computed(() => {
       })
     }
   })
-  return rows.slice(0, 12)
+  return rows
 })
-const normalHosts = computed(() => Math.max(0, health.value.online - abnormalRows.value.filter((r) => r.kind === '主机' && r.problem !== '离线').length))
-const normalMw = computed(() => Math.max(0, mwTotal.value - mwOffline.value))
+// 12 行仅为显示上限，统计不依赖表格或中文文案。
+const abnormalRows = computed(() => allAbnormalRows.value.slice(0, 12))
+const normalHosts = computed(() => hostUnknown.value || failed.value.metrics ? '-' : hostState.value.normal.length)
+// 正常项只列在线实例。异常数仍使用完整快照，不能用此处的子集反推。
+const onlineSummaries = computed(() => mwSummaries.value.filter(m => m.online > 0))
+const normalMw = computed(() => initialLoading.value || mwIncomplete.value ? '-' : onlineSummaries.value.reduce((n, m) => n + m.online, 0))
 
 // 资源趋势本机采样
 const TREND_KEY = 'beichen-overview-trend'
@@ -400,22 +439,30 @@ function trendPoints(key) {
   }).join(' ')
 }
 
-// 轮询：页面不可见时暂停
+// 路由使用 KeepAlive：切走只会停用组件，不会卸载。首次挂载和激活需共用一个定时器。
 let timer = null
-function startTimer() { stopTimer(); timer = setInterval(loadAll, 30000) }
-function stopTimer() { if (timer) { clearInterval(timer); timer = null } }
-function onVisibilityChange() {
-  if (document.hidden) stopTimer()
-  else { loadAll(); startTimer() }
+function stopTimer() {
+  clearInterval(timer)
+  timer = null
 }
-onMounted(() => {
-  loadAll(); startTimer()
-  document.addEventListener('visibilitychange', onVisibilityChange)
-})
-onBeforeUnmount(() => {
+function syncPolling() {
+  if (document.hidden) return stopTimer()
+  if (timer !== null) return
+  loadAll()
+  timer = setInterval(loadAll, 30000)
+}
+function activate() {
+  document.addEventListener('visibilitychange', syncPolling)
+  syncPolling()
+}
+function deactivate() {
   stopTimer()
-  document.removeEventListener('visibilitychange', onVisibilityChange)
-})
+  document.removeEventListener('visibilitychange', syncPolling)
+}
+onMounted(activate)
+onActivated(activate)
+onDeactivated(deactivate)
+onBeforeUnmount(deactivate)
 defineExpose({ reload: loadAll })
 </script>
 

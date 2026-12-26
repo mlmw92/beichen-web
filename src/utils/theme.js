@@ -9,11 +9,11 @@ export function normalizeTheme(v) {
   return 'dark' // 'dark'、旧 a/b/c、空值、未知值一律深色
 }
 
-// 把主题落到 DOM：body[data-theme] 驱动业务令牌，html.dark 驱动 Element Plus。
-// 两处必须同步，否则浅色下 EP 表格/表单仍是深色。
+// 根画布和页面内容共用同一主题，html.dark 同步驱动 Element Plus。
 export function applyTheme(v, { persist = true, dispatch = false } = {}) {
   const t = normalizeTheme(v)
   if (typeof document !== 'undefined') {
+    document.documentElement.dataset.theme = t
     document.body.dataset.theme = t
     document.documentElement.classList.toggle('dark', t === 'dark')
   }
